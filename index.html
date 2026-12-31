@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v3.0 - Panel de Análisis</title>
+  <title>Signal IA v3.1 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v3.0</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v3.1</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -43,13 +43,13 @@
         <div class="hero-price-side">
           <span class="meta-label">PRECIO</span>
           <strong id="resPrice" class="price-big">--</strong>
-          <span class="meta-sub"><span id="resTime">1 min</span> · <span id="resConsensus">0/7</span></span>
+          <span class="meta-sub"><span id="resTime">1 min</span> · <span id="resConsensus">0/5</span></span>
         </div>
       </div>
 
       <div class="window-bar">
         <span id="windowStatusText">Vela activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
-        <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/7</span>
+        <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
       </div>
     </div>
 
@@ -97,6 +97,14 @@
         </select>
       </div>
 
+      <div class="consensus-row">
+        <label for="consensusSelect" class="consensus-label">Consenso requerido</label>
+        <select id="consensusSelect" onchange="onConsensusChange()">
+          <option value="3">3 de 5 (Estándar)</option>
+          <option value="4" selected>4 de 5 (Estricto)</option>
+          <option value="5">5 de 5 (Full consenso)</option>
+        </select>
+      </div>
       <div class="auto-inline-row">
         <button id="analyzeBtn" class="btn-primary-md" onclick="runAnalysis()">▶ Analizar</button>
         <div class="auto-right">
@@ -127,7 +135,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v3.0: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v3.1: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -155,7 +163,7 @@
     <div class="section-card pwa-card">
       <div class="section-title">◆ APP ANDROID (PWA)</div>
       <div class="pwa-actions">
-        <button id="installBtn" class="btn-pwa install" onclick="installPWA()">📲 Instalar en Android</button>
+        <button id="installBtn" class="btn-pwa install" onclick="installPWA()">📲 Instalar en PC / Móvil</button>
         <button id="uninstallBtn" class="btn-pwa uninstall" onclick="uninstallPWA()">🗑 Desinstalar / Limpiar</button>
         <button id="checkVersionBtn" class="btn-pwa check" onclick="checkAppVersion()">🔄 Verificar versión</button>
       </div>
@@ -191,7 +199,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v3.0 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v3.1 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

@@ -548,3 +548,27 @@ input:checked + .slider:before { transform: translateX(20px); }
   border-color: #ef4444;
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), inset 0 0 36px rgba(239, 68, 68, 0.24);
 }
+
+.consensus-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.consensus-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+.consensus-row select {
+  width: auto;
+  min-width: 190px;
+  padding: 6px 10px;
+  font-size: 0.86rem;
+}
