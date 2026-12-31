@@ -1,6 +1,8 @@
-# Signal IA v3.3 (PWA)
+# Signal IA v3.6 (PWA)
 
-- RSI vuelto a **30/70** con **alerta bombeante (pulsing glow)** cuando `RSI(7) ≥ 70` (Fuerza Alcista) o `RSI(7) ≤ 30` (Fuerza Bajista).
-- En la estrategia **Reversión**, cuando hay fuerza extrema se alinea a continuación (`Alza` sobre 70, `Caída` bajo 30).
-- Catálogo filtrado solo a **Opciones Digitales** (10 pares Forex principales) y **Opciones Binarias** (4 pares Latam). Se eliminaron acciones, cripto y oro.
-- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.3**.
+- Intervalo automático dinámico por temporalidad:
+  - **1 min:** 10 s
+  - **5 min:** 30 s
+  - **15 min:** 60 s
+- Mantiene motor RSI original (30/70), sin exigencia de reversión, destello bombeante en Alza/Caída ("Espera la próxima vela") y sincronía con Tendencia.
+- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.6**.

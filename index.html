@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v3.3 - Panel de Análisis</title>
+  <title>Signal IA v3.6 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v3.3</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v3.6</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -48,7 +48,6 @@
       </div>
 
 
-      <div id="rsiForceAlert" class="rsi-force-alert hidden"></div>
       <div class="window-bar">
         <span id="windowStatusText">Vela activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
         <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
@@ -96,8 +95,8 @@
       <div class="auto-inline-row">
         <button id="analyzeBtn" class="btn-primary-md" onclick="runAnalysis()">▶ Analizar</button>
         <div class="auto-right">
-          <span class="auto-label">Auto (15s)</span>
-          <label class="switch" title="Modo Automático (15s)">
+          <span id="autoLabelText" class="auto-label">Auto (10s)</span>
+          <label class="switch" title="Modo Automático dinámico por temporalidad">
             <input type="checkbox" id="autoToggle" onchange="toggleAutoMode()" />
             <span class="slider"></span>
           </label>
@@ -123,7 +122,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v3.3: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v3.6: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -187,7 +186,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v3.3 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v3.6 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

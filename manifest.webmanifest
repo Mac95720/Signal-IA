@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v3.3",
-  "short_name": "Signal IA v3.3",
-  "description": "Panel de análisis para Opciones Digitales y Binarias con RSI 30-70 y alerta bombeante de fuerza.",
+  "name": "Signal IA v3.6",
+  "short_name": "Signal IA v3.6",
+  "description": "Intervalo automático dinámico (1min: 10s, 5min: 30s, 15min: 60s), motor RSI original y destello en señal.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

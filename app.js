@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.3";
+const APP_VERSION = "v3.6";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -156,7 +156,7 @@ function renderPlaceholderStrategies() {
     ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
   ];
   document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => `
-    <div class="strat-item ${s.rsiForce === 'UP' ? 'rsi-force-up' : (s.rsiForce === 'DOWN' ? 'rsi-force-down' : '')}">
+    <div class="strat-item">
       <div class="strat-row-top">
         <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
         <span class="pill neutral">sin señal</span>
@@ -167,7 +167,8 @@ function renderPlaceholderStrategies() {
 }
 
 function onAssetOrIntervalChange() {
-  if (isInitialBoot) return;
+  if (isInitialBoot) { updateAutoLabel(); return; }
+  updateAutoLabel();
   lastDirection = null;
   updateMarketBadge();
   startCountdown(document.getElementById("intervalSelect").value);
@@ -178,8 +179,23 @@ function onAssetOrIntervalChange() {
   document.getElementById("heroArrow").className = "hero-arrow neutral";
   document.getElementById("heroArrow").textContent = "—";
   document.getElementById("signalCard").className = "hero-card";
-  document.getElementById("rsiForceAlert").className = "rsi-force-alert hidden";
   renderPlaceholderStrategies();
+  if (document.getElementById("autoToggle").checked) {
+    toggleAutoMode();
+  }
+}
+
+function getAutoIntervalMs(intervalStr) {
+  if (intervalStr === "5min") return 30000;
+  if (intervalStr === "15min") return 60000;
+  return 10000;
+}
+
+function updateAutoLabel() {
+  const intervalStr = document.getElementById("intervalSelect").value;
+  const sec = Math.round(getAutoIntervalMs(intervalStr) / 1000);
+  const el = document.getElementById("autoLabelText");
+  if (el) el.textContent = `Auto (${sec}s)`;
 }
 
 function toggleAutoMode() {
@@ -191,12 +207,13 @@ function toggleAutoMode() {
   clearInterval(autoTimer);
   clearInterval(autoProgressTimer);
 
+  updateAutoLabel();
   if (isAuto) {
     manualBtn.disabled = true;
     progWrap.classList.remove("hidden");
     runAnalysis();
     let elapsed = 0;
-    const totalMs = 15000;
+    const totalMs = getAutoIntervalMs(document.getElementById("intervalSelect").value);
     progBar.style.width = "0%";
     autoProgressTimer = setInterval(() => {
       elapsed += 250;
@@ -322,20 +339,13 @@ function evaluateEngine(candles) {
   const low14 = Math.min(...lows.slice(-14));
   const high14 = Math.max(...highs.slice(-14));
   const stoch = ((lastC - low14) / (high14 - low14 || 1)) * 100;
-  // RSI 30-70: si se mantiene >= 70 hay FUERZA ALCISTA; si <= 30 hay FUERZA BAJISTA
-  const prevRsi7 = calcRSI(closes.slice(0, -1), 7);
-  const rsiStrongUp = rsi7 >= 70;
-  const rsiStrongDown = rsi7 <= 30;
-  const rsiForce = rsiStrongUp ? "UP" : (rsiStrongDown ? "DOWN" : "NONE");
-  const rsiForceHolding = (rsiStrongUp && prevRsi7 >= 65) || (rsiStrongDown && prevRsi7 <= 35);
-
   const rVotes = [
-    rsiStrongUp ? 1 : (rsiStrongDown ? -1 : 0),
-    rsi14 >= 65 ? 1 : (rsi14 <= 35 ? -1 : 0),
-    stoch >= 75 ? 1 : (stoch <= 25 ? -1 : 0),
-    lastC > sma20 && rsi7 > 50 ? 1 : (lastC < sma20 && rsi7 < 50 ? -1 : 0),
-    (lastC - lastO) > 0 && rsi7 >= 55 ? 1 : ((lastC - lastO) < 0 && rsi7 <= 45 ? -1 : 0),
-    rsi7 > rsi14 ? 1 : -1
+    rsi7 <= 30 ? 1 : (rsi7 >= 70 ? -1 : 0),
+    rsi14 <= 35 ? 1 : (rsi14 >= 65 ? -1 : 0),
+    stoch <= 25 ? 1 : (stoch >= 75 ? -1 : 0),
+    lastC < sma20 && rsi7 < 50 ? 1 : (lastC > sma20 && rsi7 > 50 ? -1 : 0),
+    (lastC - lastO) < 0 && rsi7 < 45 ? 1 : ((lastC - lastO) > 0 && rsi7 > 55 ? -1 : 0),
+    rsi7 < rsi14 ? 1 : -1
   ];
   const rVote = voteFromScore(rVotes.filter(v => v > 0).length, rVotes.filter(v => v < 0).length, 6);
 
@@ -378,7 +388,7 @@ function evaluateEngine(candles) {
 
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
-    { name: "Reversión", total: 6, vote: rVote, rsiForce, detail: rsiStrongUp ? `🔥 FUERZA ALZA (RSI7 ${rsi7.toFixed(1)} ≥ 70) · Probable continuación` : (rsiStrongDown ? `🔥 FUERZA CAÍDA (RSI7 ${rsi7.toFixed(1)} ≤ 30) · Probable continuación` : `RSI7 ${rsi7.toFixed(1)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}`) },
+    { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
     { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
@@ -387,23 +397,19 @@ function evaluateEngine(candles) {
   const reqConsensus = getRequiredConsensus();
   const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
   const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
-  const revDir = rVote.dir; // "Alza", "Caída" o "sin señal"
   let finalDir = "NEUTRAL";
-  if (upStrats >= reqConsensus && upStrats > downStrats && revDir === "Alza") finalDir = "ALZA";
-  else if (downStrats >= reqConsensus && downStrats > upStrats && revDir === "Caída") finalDir = "CAÍDA";
+  if (upStrats >= reqConsensus && upStrats > downStrats) finalDir = "ALZA";
+  else if (downStrats >= reqConsensus && downStrats > upStrats) finalDir = "CAÍDA";
 
-  const revMissing = (upStrats >= reqConsensus && revDir !== "Alza") || (downStrats >= reqConsensus && revDir !== "Caída");
   const consensusLabel = finalDir === "ALZA"
-    ? `CONSENSO ${upStrats}/5 ALZA · REV OK`
+    ? `CONSENSO ${upStrats}/5 ALZA`
     : (finalDir === "CAÍDA"
-      ? `CONSENSO ${downStrats}/5 CAÍDA · REV OK`
-      : (revMissing
-        ? `SIN REV · META ${reqConsensus}/5`
-        : `SIN CONSENSO · META ${reqConsensus}/5`));
+      ? `CONSENSO ${downStrats}/5 CAÍDA`
+      : `SIN CONSENSO · META ${reqConsensus}/5`);
 
-  const justification = `${consensusLabel}. Reversión=${revDir} · ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)} (30/70)${rsiStrongUp ? ' · FUERZA ALZA' : (rsiStrongDown ? ' · FUERZA CAÍDA' : '')}.`;
+  const justification = `${consensusLabel}. ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)}.`;
 
-  return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC, rsi7, rsiForce, rsiForceHolding };
+  return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC };
 }
 
 // Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
@@ -465,9 +471,12 @@ async function runAnalysis() {
     const engine = evaluateEngine(candles);
     const formattedPrice = formatPrice(symbol, engine.lastC);
 
-    if (engine.finalDir !== "NEUTRAL" && engine.finalDir !== lastDirection) {
+    const syncKey = `${engine.finalDir}|${trendDir}`;
+    if (engine.finalDir !== "NEUTRAL" && syncKey !== lastDirection) {
       playAlertTone(engine.finalDir);
-      lastDirection = engine.finalDir;
+      lastDirection = syncKey;
+    } else if (engine.finalDir === "NEUTRAL") {
+      lastDirection = null;
     }
 
     const card = document.getElementById("signalCard");
@@ -476,43 +485,31 @@ async function runAnalysis() {
     const subTxt = document.getElementById("signalSub");
 
     const banner = document.getElementById("consensusBanner");
+    const trendStrat = engine.strategies.find(s => s.name === "Tendencia");
+    const trendDir = trendStrat ? trendStrat.vote.dir : "sin señal";
+    const trendTag = trendDir === "Alza" ? "Tendencia ↑" : (trendDir === "Caída" ? "Tendencia ↓" : "Tendencia —");
+
     if (engine.finalDir === "ALZA") {
-      card.className = "hero-card up strong-up";
+      card.className = "hero-card up strong-up pulse-up";
       arrow.className = "hero-arrow up"; arrow.textContent = "↑";
-      dirTxt.textContent = "Alza"; subTxt.textContent = `Consenso ${engine.upStrats}/5`;
+      dirTxt.textContent = "Alza"; subTxt.textContent = `Consenso ${engine.upStrats}/5 · ${trendTag} · Espera la próxima vela`;
       banner.className = "consensus-banner up";
       banner.textContent = `▲ ${engine.consensusLabel}`;
     } else if (engine.finalDir === "CAÍDA") {
-      card.className = "hero-card down strong-down";
+      card.className = "hero-card down strong-down pulse-down";
       arrow.className = "hero-arrow down"; arrow.textContent = "↓";
-      dirTxt.textContent = "Caída"; subTxt.textContent = `Consenso ${engine.downStrats}/5`;
+      dirTxt.textContent = "Caída"; subTxt.textContent = `Consenso ${engine.downStrats}/5 · ${trendTag} · Espera la próxima vela`;
       banner.className = "consensus-banner down";
       banner.textContent = `▼ ${engine.consensusLabel}`;
     } else {
       card.className = "hero-card";
       arrow.className = "hero-arrow neutral"; arrow.textContent = "—";
-      dirTxt.textContent = "Espera"; subTxt.textContent = engine.consensusLabel.startsWith("SIN REV") ? "Falta señal de Reversión en el consenso" : "No alcanzó el consenso configurado";
+      dirTxt.textContent = "Espera"; subTxt.textContent = `No alcanzó el consenso · ${trendTag}`;
       banner.className = "consensus-banner neutral";
       banner.textContent = `◆ ${engine.consensusLabel}`;
     }
 
-    const forceEl = document.getElementById("rsiForceAlert");
-    if (engine.rsiForce === "UP") {
-      forceEl.className = "rsi-force-alert up";
-      forceEl.textContent = engine.rsiForceHolding
-        ? `⚡ FUERZA ALCISTA SOSTENIDA · RSI(7)=${engine.rsi7.toFixed(1)} (>70) · Probable Alza`
-        : `⚡ FUERZA ALCISTA · RSI(7)=${engine.rsi7.toFixed(1)} (>70)`;
-    } else if (engine.rsiForce === "DOWN") {
-      forceEl.className = "rsi-force-alert down";
-      forceEl.textContent = engine.rsiForceHolding
-        ? `⚡ FUERZA BAJISTA SOSTENIDA · RSI(7)=${engine.rsi7.toFixed(1)} (<30) · Probable Caída`
-        : `⚡ FUERZA BAJISTA · RSI(7)=${engine.rsi7.toFixed(1)} (<30)`;
-    } else {
-      forceEl.className = "rsi-force-alert hidden";
-      forceEl.textContent = "";
-    }
-
-    document.getElementById("resTime").textContent = interval;
+        document.getElementById("resTime").textContent = interval;
     document.getElementById("resPrice").textContent = formattedPrice;
     const topStrats = Math.max(engine.upStrats, engine.downStrats);
     document.getElementById("resConsensus").textContent = `${topStrats}/5`;
