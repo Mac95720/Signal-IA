@@ -1,6 +1,5 @@
-# Signal IA v3.1 (PWA)
+# Signal IA v3.2 (PWA)
 
-- Motor vuelto a las **5 estrategias base** (Tendencia, Reversión, Canales, Momentum, Estructura).
-- Selector de **Consenso requerido**: **3 de 5**, **4 de 5** o **5 de 5** (guardado en `localStorage`).
-- Botón actualizado a **Instalar en PC / Móvil**.
-- Íconos `icon-192.png` e `icon-512.png` con **SIGNAL IA** y **v3.1**.
+- RSI ajustado a bandas **20/80** (RSI 7 en 20/80, RSI 14 en 25/75, Estocástico en 20/80).
+- **Reversión obligatoria** dentro del consenso: si no hay señal de Reversión en la misma dirección, queda en **Espera** (`SIN REV`).
+- Íconos `icon-192.png` e `icon-512.png` con **SIGNAL IA** y **v3.2**.

@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.1";
+const APP_VERSION = "v3.2";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -160,7 +160,7 @@ function onConsensusChange() {
 function renderPlaceholderStrategies() {
   const defs = [
     ["Tendencia", "0/6", "EMA 5/9/21 · SMA 20 · Pendiente EMA 9 · Cruce"],
-    ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
+    ["Reversión", "0/6", "RSI 7 (20/80) · RSI 14 · Estocástico · Bandas"],
     ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
     ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
@@ -332,11 +332,11 @@ function evaluateEngine(candles) {
   const high14 = Math.max(...highs.slice(-14));
   const stoch = ((lastC - low14) / (high14 - low14 || 1)) * 100;
   const rVotes = [
-    rsi7 <= 30 ? 1 : (rsi7 >= 70 ? -1 : 0),
-    rsi14 <= 35 ? 1 : (rsi14 >= 65 ? -1 : 0),
-    stoch <= 25 ? 1 : (stoch >= 75 ? -1 : 0),
-    lastC < sma20 && rsi7 < 50 ? 1 : (lastC > sma20 && rsi7 > 50 ? -1 : 0),
-    (lastC - lastO) < 0 && rsi7 < 45 ? 1 : ((lastC - lastO) > 0 && rsi7 > 55 ? -1 : 0),
+    rsi7 <= 20 ? 1 : (rsi7 >= 80 ? -1 : 0),
+    rsi14 <= 25 ? 1 : (rsi14 >= 75 ? -1 : 0),
+    stoch <= 20 ? 1 : (stoch >= 80 ? -1 : 0),
+    lastC < sma20 && rsi7 < 45 ? 1 : (lastC > sma20 && rsi7 > 55 ? -1 : 0),
+    (lastC - lastO) < 0 && rsi7 < 40 ? 1 : ((lastC - lastO) > 0 && rsi7 > 60 ? -1 : 0),
     rsi7 < rsi14 ? 1 : -1
   ];
   const rVote = voteFromScore(rVotes.filter(v => v > 0).length, rVotes.filter(v => v < 0).length, 6);
@@ -380,7 +380,7 @@ function evaluateEngine(candles) {
 
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
-    { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
+    { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (20/80) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
     { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
@@ -389,17 +389,21 @@ function evaluateEngine(candles) {
   const reqConsensus = getRequiredConsensus();
   const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
   const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
+  const revDir = rVote.dir; // "Alza", "Caída" o "sin señal"
   let finalDir = "NEUTRAL";
-  if (upStrats >= reqConsensus && upStrats > downStrats) finalDir = "ALZA";
-  else if (downStrats >= reqConsensus && downStrats > upStrats) finalDir = "CAÍDA";
+  if (upStrats >= reqConsensus && upStrats > downStrats && revDir === "Alza") finalDir = "ALZA";
+  else if (downStrats >= reqConsensus && downStrats > upStrats && revDir === "Caída") finalDir = "CAÍDA";
 
+  const revMissing = (upStrats >= reqConsensus && revDir !== "Alza") || (downStrats >= reqConsensus && revDir !== "Caída");
   const consensusLabel = finalDir === "ALZA"
-    ? `CONSENSO ${upStrats}/5 ALZA`
+    ? `CONSENSO ${upStrats}/5 ALZA · REV OK`
     : (finalDir === "CAÍDA"
-      ? `CONSENSO ${downStrats}/5 CAÍDA`
-      : `SIN CONSENSO · META ${reqConsensus}/5`);
+      ? `CONSENSO ${downStrats}/5 CAÍDA · REV OK`
+      : (revMissing
+        ? `SIN REV · META ${reqConsensus}/5`
+        : `SIN CONSENSO · META ${reqConsensus}/5`));
 
-  const justification = `${consensusLabel}. ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)}.`;
+  const justification = `${consensusLabel}. Reversión=${revDir} · ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)} (20/80).`;
 
   return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC };
 }
@@ -489,7 +493,7 @@ async function runAnalysis() {
     } else {
       card.className = "hero-card";
       arrow.className = "hero-arrow neutral"; arrow.textContent = "—";
-      dirTxt.textContent = "Espera"; subTxt.textContent = "No alcanzó el consenso configurado";
+      dirTxt.textContent = "Espera"; subTxt.textContent = engine.consensusLabel.startsWith("SIN REV") ? "Falta señal de Reversión en el consenso" : "No alcanzó el consenso configurado";
       banner.className = "consensus-banner neutral";
       banner.textContent = `◆ ${engine.consensusLabel}`;
     }
