@@ -1,20 +1,21 @@
 # Signal IA - Panel de Análisis Técnico
 
-Aplicación web móvil conectada a **Twelve Data** con análisis manual y automático cada 15 segundos, detección de horarios bursátiles por país vs. OTC, alertas sonoras y contador regresivo ampliado.
+Aplicación web móvil conectada a **Twelve Data** con análisis manual y automático cada 15 segundos, indicador en vivo de conexión API, detección de horarios bursátiles por país vs. OTC, alertas sonoras y contador regresivo ampliado.
 
-## Características principales
-- **Botón Auto ON/OFF (15s):** Activa el escaneo continuo cada 15 segundos (4 consultas/minuto, seguro para el plan gratuito de Twelve Data) y bloquea el botón manual mientras está encendido.
-- **Reinicio automático:** Al cambiar de activo o de temporalidad, limpia el panel de estrategias, extrae los nuevos datos del mercado y arranca el análisis automáticamente.
-- **Catálogo ampliado con estado de mercado:** Incluye pares LatAm (`USD/CLP`, `USD/MXN`, `USD/BRL`, `USD/COP`), Forex Majors/Crosses, acciones de EE. UU. (`AAPL`, `TSLA`, `NVDA`, `AMZN`, `MSFT`), Oro y Cripto, indicando en tiempo real si la bolsa local está abierta o cerrada (OTC).
-- **Alerta sonora:** Emite un tono ascendente al cambiar a **Alza** y descendente al cambiar a **Caída** (con botón 🔔/🔕 para silenciar).
-- **Contador regresivo de alta visibilidad:** Temporizador grande con alerta visual amarilla en los últimos 10 segundos y cierre automático en rojo.
+## Correcciones y mejoras en v2.2
+- **Indicador de estado de API en tiempo real:** Barra superior con LED de estado (`Conectada` / `Error` / `Sin clave`) y botón **Probar** para verificar tu API Key de Twelve Data al instante.
+- **Catálogo de activos garantizado:** Los 24 pares (LatAm, Forex Majors/Crosses, Acciones EEUU, Oro y Cripto) ahora vienen precargados directamente en el selector y en la pestaña **Activos**, evitando listas vacías por caché.
+- **Interruptor de Modo Automático mejorado:** Botón tipo *switch* interactivo con LED pulsante y barra de progreso visual de 15 segundos que deshabilita automáticamente el botón manual mientras escanea.
+
+## Nota importante sobre Twelve Data
+Asegúrate de haber confirmado tu correo electrónico en el mensaje de bienvenida de **Twelve Data** (`Please confirm your email address`) para que tu API Key entregue cotizaciones sin errores.
 
 ## Subida a GitHub Pages
-1. Descomprime el ZIP y sube los 4 archivos (`index.html`, `style.css`, `app.js`, `README.md`) directamente a la raíz de tu repositorio en GitHub.
-2. Activa **GitHub Pages** desde **Settings → Pages** en la rama `main`.
+1. Descomprime el ZIP y sube los 4 archivos (`index.html`, `style.css`, `app.js`, `README.md`) directamente a la raíz de tu repositorio en GitHub reemplazando los anteriores.
+2. Espera 1 minuto a que GitHub Pages actualice y recarga la página en tu celular.
 
 ---
 
-**Versión:** v2.1  
+**Versión:** v2.2  
 **Diseñador de la app:** Marco Carvacho  
 **Fecha de actualización:** 30 de diciembre de 2026

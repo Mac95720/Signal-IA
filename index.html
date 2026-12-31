@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
   <title>Signal IA - Panel de Análisis</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2.2" />
 </head>
 <body>
 
@@ -17,13 +17,23 @@
     </div>
   </header>
 
+  <!-- INDICADOR DE ESTADO DE CONEXIÓN CON TWELVE DATA -->
+  <div id="apiStatusBanner" class="api-banner pending">
+    <div class="api-status-left">
+      <span id="apiDot" class="status-dot"></span>
+      <span id="apiStatusText">API: Verificando conexión...</span>
+    </div>
+    <button id="testApiBtn" class="btn-mini" onclick="testApiConnection(true)">Probar</button>
+  </div>
+
+  <!-- PANEL DE CONFIGURACIÓN API -->
   <div id="configPanel" class="card hidden">
     <label class="field-label">Tu API Key de Twelve Data:</label>
     <div class="input-row">
-      <input type="password" id="apiKeyInput" placeholder="Pega tu clave aquí..." />
-      <button class="btn-primary btn-auto" onclick="saveKey()">Guardar</button>
+      <input type="text" id="apiKeyInput" placeholder="Pega tu clave aquí (ej. 8f9a2b...)" autocomplete="off" />
+      <button class="btn-primary btn-auto" onclick="saveKey()">Guardar y Probar</button>
     </div>
-    <p class="hint">Se guarda localmente en tu dispositivo (localStorage).</p>
+    <p class="hint">Asegúrate de haber confirmado tu correo en Twelve Data y no dejar espacios al pegar la clave.</p>
   </div>
 
   <div class="tabs">
@@ -37,11 +47,47 @@
     <div class="card">
       <div class="market-status-bar">
         <span id="currentMarketBadge" class="market-pill open">MERCADO ABIERTO</span>
-        <span id="currentMarketRegion" class="region-tag">Global / Forex</span>
+        <span id="currentMarketRegion" class="region-tag">Forex Major</span>
       </div>
 
       <div class="controls">
-        <select id="symbolSelect" onchange="handleAssetOrIntervalChange()"></select>
+        <select id="symbolSelect" onchange="handleAssetOrIntervalChange()">
+          <optgroup label="LatAm Forex">
+            <option value="USD/CLP">USD/CLP (Dólar / Peso Chileno)</option>
+            <option value="USD/MXN">USD/MXN (Dólar / Peso Mexicano)</option>
+            <option value="USD/BRL">USD/BRL (Dólar / Real Brasileño)</option>
+            <option value="USD/COP">USD/COP (Dólar / Peso Colombiano)</option>
+          </optgroup>
+          <optgroup label="Forex Major">
+            <option value="EUR/USD" selected>EUR/USD (Euro / Dólar)</option>
+            <option value="GBP/USD">GBP/USD (Libra / Dólar)</option>
+            <option value="USD/JPY">USD/JPY (Dólar / Yen)</option>
+            <option value="AUD/USD">AUD/USD (Australiano / USD)</option>
+            <option value="USD/CAD">USD/CAD (Dólar / Canadiense)</option>
+            <option value="USD/CHF">USD/CHF (Dólar / Franco Suizo)</option>
+            <option value="NZD/USD">NZD/USD (Neozelandés / USD)</option>
+          </optgroup>
+          <optgroup label="Forex Cross">
+            <option value="EUR/JPY">EUR/JPY</option>
+            <option value="GBP/JPY">GBP/JPY</option>
+            <option value="EUR/GBP">EUR/GBP</option>
+            <option value="CAD/CHF">CAD/CHF</option>
+            <option value="AUD/CAD">AUD/CAD</option>
+          </optgroup>
+          <optgroup label="Acciones EEUU">
+            <option value="AAPL">AAPL (Apple)</option>
+            <option value="TSLA">TSLA (Tesla)</option>
+            <option value="NVDA">NVDA (NVIDIA)</option>
+            <option value="AMZN">AMZN (Amazon)</option>
+            <option value="MSFT">MSFT (Microsoft)</option>
+          </optgroup>
+          <optgroup label="Metales y Cripto">
+            <option value="XAU/USD">XAU/USD (Oro)</option>
+            <option value="BTC/USD">BTC/USD (Bitcoin)</option>
+            <option value="ETH/USD">ETH/USD (Ethereum)</option>
+          </optgroup>
+        </select>
+
         <select id="intervalSelect" onchange="handleAssetOrIntervalChange()">
           <option value="1min">1 min</option>
           <option value="5min">5 min</option>
@@ -49,12 +95,39 @@
         </select>
       </div>
 
-      <div class="action-buttons">
-        <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">Iniciar análisis</button>
-        <button id="autoAnalyzeBtn" class="btn-secondary" onclick="toggleAutoAnalysis()">⚡ Auto: OFF</button>
+      <!-- CONTROLES DE ANÁLISIS MANUAL Y AUTOMÁTICO PROFESIONAL -->
+      <div class="analysis-controls">
+        <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">
+          ▶ Analizar Ahora
+        </button>
+
+        <button id="autoAnalyzeBtn" class="auto-switch-btn" onclick="toggleAutoAnalysis()">
+          <div class="auto-left">
+            <span id="autoPulse" class="auto-led"></span>
+            <div class="auto-texts">
+              <span class="auto-title">MODO AUTO</span>
+              <span id="autoSubText" class="auto-sub">Apagado</span>
+            </div>
+          </div>
+          <div class="switch-track">
+            <div class="switch-thumb"></div>
+          </div>
+        </button>
+      </div>
+
+      <!-- BARRA DE PROGRESO DEL CICLO AUTOMÁTICO (15s) -->
+      <div id="autoProgressWrap" class="auto-progress-wrap hidden">
+        <div class="auto-progress-header">
+          <span>Escaneo automático activo (cada 15s)</span>
+          <span id="nextScanSec">15s</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="autoProgressBar" class="progress-bar-fill"></div>
+        </div>
       </div>
     </div>
 
+    <!-- TARJETA DE RESULTADO -->
     <div id="resultCard" class="card hidden">
       <div class="card-top">
         <span>SEÑAL DETECTADA</span>
@@ -72,7 +145,7 @@
         </div>
       </div>
 
-      <!-- CONTADOR REGRESIVO GRANDE Y VISIBLE -->
+      <!-- CONTADOR REGRESIVO GRANDE -->
       <div id="timerBox" class="timer-box">
         <span class="timer-label">VENTANA DE ENTRADA</span>
         <div id="countdownBig" class="countdown-big">45s</div>
@@ -95,13 +168,13 @@
     <div class="assets-header">
       <div>
         <h3 class="panel-title">Lista de Activos y Horarios</h3>
-        <p class="hint">Estado calculado en tiempo real según horario bursátil por país.</p>
+        <p class="hint">Toca cualquier activo para seleccionarlo y analizarlo.</p>
       </div>
-      <button class="btn-icon" onclick="renderAssetsTab()">🔄 Actualizar</button>
+      <button class="btn-icon" onclick="renderAssetsTab()">🔄</button>
     </div>
 
     <div class="filter-pills">
-      <button class="f-pill active" onclick="filterAssets('ALL', this)">Todos</button>
+      <button class="f-pill active" onclick="filterAssets('ALL', this)">Todos (24)</button>
       <button class="f-pill" onclick="filterAssets('OPEN', this)">🟢 Abiertos</button>
       <button class="f-pill" onclick="filterAssets('OTC', this)">🟠 Cerrado / OTC</button>
     </div>
@@ -122,11 +195,11 @@
   </div>
 
   <footer class="app-footer">
-    <div>Signal IA · <strong>v2.1</strong></div>
+    <div>Signal IA · <strong>v2.2</strong></div>
     <div>Diseñador: <strong>Marco Carvacho</strong></div>
     <div>Actualizado: 30 de diciembre de 2026</div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2.2"></script>
 </body>
 </html>

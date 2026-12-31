@@ -1,12 +1,8 @@
-// Catálogo ampliado de activos con región/bolsa para evaluar horario abierto vs OTC
 const ASSETS_CATALOG = [
-  // Divisas Latinoamérica
   { symbol: "USD/CLP", name: "Dólar / Peso Chileno", category: "LatAm Forex", market: "CL", hours: "Bolsa Santiago (09:00 - 14:00 CLT)" },
   { symbol: "USD/MXN", name: "Dólar / Peso Mexicano", category: "LatAm Forex", market: "MX", hours: "BMV México (08:30 - 15:00 CST)" },
   { symbol: "USD/BRL", name: "Dólar / Real Brasileño", category: "LatAm Forex", market: "BR", hours: "B3 Brasil (09:00 - 17:00 BRT)" },
   { symbol: "USD/COP", name: "Dólar / Peso Colombiano", category: "LatAm Forex", market: "CO", hours: "BVC Colombia (08:00 - 13:00 COT)" },
-
-  // Forex Majors & Crosses
   { symbol: "EUR/USD", name: "Euro / Dólar EEUU", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión NY/Londres)" },
   { symbol: "GBP/USD", name: "Libra / Dólar EEUU", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Londres)" },
   { symbol: "USD/JPY", name: "Dólar / Yen Japonés", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Tokio/NY)" },
@@ -19,29 +15,40 @@ const ASSETS_CATALOG = [
   { symbol: "EUR/GBP", name: "Euro / Libra Esterlina", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
   { symbol: "CAD/CHF", name: "Dólar Canadiense / Franco", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
   { symbol: "AUD/CAD", name: "Dólar Australiano / CAD", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
-
-  // Acciones EEUU (NYSE / NASDAQ)
   { symbol: "AAPL", name: "Apple Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
   { symbol: "TSLA", name: "Tesla Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
   { symbol: "NVDA", name: "NVIDIA Corp.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
   { symbol: "AMZN", name: "Amazon.com Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
   { symbol: "MSFT", name: "Microsoft Corp.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
-
-  // Materias Primas y Cripto
   { symbol: "XAU/USD", name: "Oro Spot / Dólar", category: "Metales", market: "FOREX", hours: "Lun a Vie (Cierre diario 17:00 EST)" },
   { symbol: "BTC/USD", name: "Bitcoin / Dólar", category: "Cripto 24/7", market: "CRYPTO", hours: "Abierto 24/7 (Sin cierre)" },
   { symbol: "ETH/USD", name: "Ethereum / Dólar", category: "Cripto 24/7", market: "CRYPTO", hours: "Abierto 24/7 (Sin cierre)" }
 ];
 
-const AUTO_REFRESH_MS = 15000; // Intervalo automático de 15 segundos
+const AUTO_REFRESH_SEC = 15;
 
-let historyData = JSON.parse(localStorage.getItem("signal_history") || "[]");
+let historyData = [];
+try {
+  historyData = JSON.parse(localStorage.getItem("signal_history") || "[]");
+} catch (e) {
+  historyData = [];
+}
+
 let countdownTimer = null;
-let autoAnalyzeInterval = null;
+let autoTickTimer = null;
+let autoSecondsLeft = AUTO_REFRESH_SEC;
 let isAutoMode = false;
 let soundEnabled = true;
 let lastPrediction = null;
 let currentAssetFilter = "ALL";
+
+function setApiBanner(state, message) {
+  const banner = document.getElementById("apiStatusBanner");
+  const textEl = document.getElementById("apiStatusText");
+  if (!banner || !textEl) return;
+  banner.className = "api-banner " + state;
+  textEl.textContent = message;
+}
 
 function getMarketStatus(asset) {
   if (asset.market === "CRYPTO") {
@@ -120,22 +127,64 @@ function toggleSound() {
   if (soundEnabled) playPredictionAlert("ALZA");
 }
 
-window.onload = () => {
-  const savedKey = localStorage.getItem("td_api_key");
-  if (savedKey) {
-    document.getElementById("apiKeyInput").value = savedKey;
-  } else {
-    document.getElementById("configPanel").classList.remove("hidden");
-  }
-
+function initApp() {
   populateSymbolSelect();
   updateSelectedMarketBadge();
   renderAssetsTab();
   renderHistory();
-};
+
+  const savedKey = (localStorage.getItem("td_api_key") || "").trim();
+  if (savedKey) {
+    document.getElementById("apiKeyInput").value = savedKey;
+    testApiConnection(false);
+  } else {
+    document.getElementById("configPanel").classList.remove("hidden");
+    setApiBanner("error", "API: Sin clave configurada");
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}
+
+async function testApiConnection(showAlert) {
+  const apiKey = (localStorage.getItem("td_api_key") || "").trim();
+  if (!apiKey) {
+    setApiBanner("error", "API: Falta ingresar API Key");
+    return false;
+  }
+
+  setApiBanner("pending", "API: Probando conexión con Twelve Data...");
+  try {
+    const url = `https://api.twelvedata.com/price?symbol=EUR/USD&apikey=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.price) {
+      setApiBanner("connected", `API Conectada · EUR/USD: ${data.price}`);
+      if (showAlert) alert("¡Conexión exitosa con Twelve Data!");
+      return true;
+    } else {
+      const msg = data.message || "Clave inválida o límite alcanzado";
+      setApiBanner("error", "API Error: " + msg.slice(0, 42));
+      if (showAlert) alert("Twelve Data respondió con error:
+" + msg);
+      return false;
+    }
+  } catch (err) {
+    setApiBanner("error", "Sin red / Bloqueo de conexión");
+    if (showAlert) alert("Error de red al conectar con Twelve Data: " + err.message);
+    return false;
+  }
+}
 
 function populateSymbolSelect() {
   const sel = document.getElementById("symbolSelect");
+  if (!sel) return;
+  const currentVal = sel.value || "EUR/USD";
+
   const groups = {};
   ASSETS_CATALOG.forEach(item => {
     if (!groups[item.category]) groups[item.category] = [];
@@ -151,7 +200,7 @@ function populateSymbolSelect() {
       }).join("")}
     </optgroup>
   `).join("");
-  sel.value = "EUR/USD";
+  sel.value = currentVal;
 }
 
 function updateSelectedMarketBadge() {
@@ -179,7 +228,6 @@ function handleAssetOrIntervalChange() {
   document.getElementById("resultCard").classList.add("hidden");
 
   if (isAutoMode) {
-    clearInterval(autoAnalyzeInterval);
     startAutoLoop();
   }
 
@@ -189,41 +237,63 @@ function handleAssetOrIntervalChange() {
 function toggleAutoAnalysis() {
   const autoBtn = document.getElementById("autoAnalyzeBtn");
   const manualBtn = document.getElementById("analyzeBtn");
+  const subText = document.getElementById("autoSubText");
+  const progWrap = document.getElementById("autoProgressWrap");
 
   isAutoMode = !isAutoMode;
 
   if (isAutoMode) {
     manualBtn.disabled = true;
-    autoBtn.textContent = "⚡ Auto: ON (15s)";
-    autoBtn.classList.add("auto-active");
+    autoBtn.classList.add("active");
+    subText.textContent = "Activo · 15s";
+    progWrap.classList.remove("hidden");
     runAnalysis();
     startAutoLoop();
   } else {
-    clearInterval(autoAnalyzeInterval);
-    autoAnalyzeInterval = null;
+    clearInterval(autoTickTimer);
+    autoTickTimer = null;
     manualBtn.disabled = false;
-    autoBtn.textContent = "⚡ Auto: OFF";
-    autoBtn.classList.remove("auto-active");
+    autoBtn.classList.remove("active");
+    subText.textContent = "Apagado";
+    progWrap.classList.add("hidden");
   }
 }
 
 function startAutoLoop() {
-  if (autoAnalyzeInterval) clearInterval(autoAnalyzeInterval);
-  autoAnalyzeInterval = setInterval(() => {
-    if (isAutoMode) runAnalysis();
-  }, AUTO_REFRESH_MS);
+  if (autoTickTimer) clearInterval(autoTickTimer);
+  autoSecondsLeft = AUTO_REFRESH_SEC;
+  updateAutoProgressUI();
+
+  autoTickTimer = setInterval(() => {
+    if (!isAutoMode) return;
+    autoSecondsLeft--;
+    if (autoSecondsLeft <= 0) {
+      autoSecondsLeft = AUTO_REFRESH_SEC;
+      runAnalysis();
+    }
+    updateAutoProgressUI();
+  }, 1000);
+}
+
+function updateAutoProgressUI() {
+  const secEl = document.getElementById("nextScanSec");
+  const barEl = document.getElementById("autoProgressBar");
+  if (secEl) secEl.textContent = autoSecondsLeft + "s";
+  if (barEl) barEl.style.width = ((autoSecondsLeft / AUTO_REFRESH_SEC) * 100) + "%";
 }
 
 function toggleConfig() {
   document.getElementById("configPanel").classList.toggle("hidden");
 }
 
-function saveKey() {
+async function saveKey() {
   const val = document.getElementById("apiKeyInput").value.trim();
   if (!val) return alert("Ingresa una API Key válida.");
   localStorage.setItem("td_api_key", val);
-  toggleConfig();
-  alert("Clave guardada correctamente.");
+  const ok = await testApiConnection(true);
+  if (ok) {
+    document.getElementById("configPanel").classList.add("hidden");
+  }
 }
 
 function switchTab(tabName, el) {
@@ -244,12 +314,19 @@ function filterAssets(filterType, btnEl) {
 
 function renderAssetsTab() {
   const container = document.getElementById("assetsDirectory");
+  if (!container) return;
+
   const filtered = ASSETS_CATALOG.filter(asset => {
     const st = getMarketStatus(asset);
     if (currentAssetFilter === "OPEN") return st.isOpen;
     if (currentAssetFilter === "OTC") return !st.isOpen;
     return true;
   });
+
+  if (!filtered.length) {
+    container.innerHTML = '<p class="empty-msg">No hay activos en esta categoría ahora mismo.</p>';
+    return;
+  }
 
   container.innerHTML = filtered.map(asset => {
     const st = getMarketStatus(asset);
@@ -323,10 +400,11 @@ function startCountdown(seconds) {
 }
 
 async function runAnalysis() {
-  const apiKey = localStorage.getItem("td_api_key");
+  const apiKey = (localStorage.getItem("td_api_key") || "").trim();
   if (!apiKey) {
     if (isAutoMode) toggleAutoAnalysis();
-    toggleConfig();
+    document.getElementById("configPanel").classList.remove("hidden");
+    setApiBanner("error", "API: Ingresa tu clave primero");
     return alert("Primero guarda tu API Key de Twelve Data.");
   }
 
@@ -345,8 +423,13 @@ async function runAnalysis() {
     const data = await res.json();
 
     if (data.status === "error" || !data.values) {
-      throw new Error(data.message || "Error al obtener velas de Twelve Data");
+      const errMsg = data.message || "Error al obtener velas de Twelve Data";
+      setApiBanner("error", "API Error: " + errMsg.slice(0, 42));
+      throw new Error(errMsg);
     }
+
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    setApiBanner("connected", `API Conectada · Último dato ${nowStr}`);
 
     const candles = data.values.reverse();
     const closes = candles.map(c => parseFloat(c.close));
@@ -436,7 +519,7 @@ async function runAnalysis() {
   } finally {
     if (!isAutoMode) {
       btn.disabled = false;
-      btn.textContent = "Iniciar análisis";
+      btn.textContent = "▶ Analizar Ahora";
     }
   }
 }
