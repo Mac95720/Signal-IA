@@ -1,6 +1,5 @@
-# Signal IA v2.9 (PWA)
+# Signal IA v2.9.1 (PWA instalable en Android)
 
-- API solo abajo.
-- Funciones Instalar, Desinstalar/Limpiar y Verificar versión en Android.
-- Sin llamadas a Twelve Data al cargar.
-- `overscroll-behavior-y: contain` para evitar gasto de cuota al deslizar.
+- Se agregaron `icon-192.png` y `icon-512.png` requeridos por Chrome Android para instalar como PWA.
+- Actualizado `manifest.webmanifest` con `scope` e `icons` (`any maskable`).
+- Actualizado `service-worker.js` para cachear los íconos.

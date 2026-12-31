@@ -1,10 +1,12 @@
-const CACHE_NAME = "signal-ia-v2.9-shell";
+const CACHE_NAME = "signal-ia-v2.9.1-shell";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -24,8 +26,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const url = event.request.url;
-  if (url.includes("twelvedata.com")) {
+  if (event.request.url.includes("twelvedata.com")) {
     return;
   }
   event.respondWith(

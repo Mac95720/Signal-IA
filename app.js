@@ -1,4 +1,4 @@
-const APP_VERSION = "v2.9";
+const APP_VERSION = "v2.9.1";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en Android."); });
 const CATALOG = [
