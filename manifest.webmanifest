@@ -1,5 +1,5 @@
 {
-  "name": "Signal IA v2.4",
+  "name": "Signal IA v2.6",
   "short_name": "Signal IA",
   "description": "Panel de análisis técnico en tiempo real conectado a Twelve Data.",
   "start_url": "./index.html",

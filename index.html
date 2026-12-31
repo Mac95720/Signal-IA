@@ -6,34 +6,18 @@
   <meta name="theme-color" content="#0b0f17" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v2.4 - Panel de Análisis</title>
+  <title>Signal IA v2.6 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
   <header>
-    <div class="logo">SIGNAL <span class="badge">IA v2.4</span></div>
+    <div class="logo">SIGNAL <span class="badge">IA v2.6</span></div>
     <div class="header-actions">
       <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
     </div>
   </header>
-
-  <!-- Barra de Estado de API y Caja de API Key siempre accesible -->
-  <div class="card api-card">
-    <div class="api-status-row">
-      <div class="status-indicator">
-        <span id="apiLed" class="led led-warn"></span>
-        <span id="apiStatusText">API sin verificar</span>
-      </div>
-      <button class="btn-small" onclick="testConnection()">Probar conexión</button>
-    </div>
-    <div class="api-input-group">
-      <input type="password" id="apiKeyInput" placeholder="Pega aquí tu API Key de Twelve Data..." autocomplete="off" />
-      <button id="toggleKeyBtn" class="btn-icon-sm" onclick="toggleKeyVisibility()" title="Mostrar u ocultar clave">👁</button>
-      <button class="btn-save" onclick="saveKey()">Guardar</button>
-    </div>
-  </div>
 
   <!-- Navegación -->
   <div class="tabs">
@@ -44,7 +28,7 @@
 
   <!-- PESTAÑA 1: ANÁLISIS -->
   <div id="tab-analisis">
-    <div class="card">
+    <div class="card compact-card">
       <div class="controls">
         <select id="symbolSelect" onchange="onAssetOrIntervalChange()">
           <optgroup label="Latinoamérica (Forex)">
@@ -89,41 +73,37 @@
       </div>
 
       <div class="market-badge-row">
-        <span id="marketStatusBadge" class="market-tag open">● Mercado Abierto</span>
-        <span id="marketRegionText" class="muted-small">Forex Global 24/5</span>
+        <span id="marketStatusBadge" class="market-tag open">● Banca Abierta</span>
+        <span id="marketRegionText" class="muted-small">Europa / EE. UU.</span>
       </div>
 
-      <!-- Interruptor Modo Automático -->
-      <div class="auto-panel">
-        <div class="auto-header">
-          <div class="auto-title">
-            <span id="autoLed" class="led led-off"></span>
-            <span>Modo Automático (15s)</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="autoToggle" onchange="toggleAutoMode()" />
-            <span class="slider"></span>
-          </label>
+      <div class="auto-inline-row">
+        <div class="auto-title">
+          <span id="autoLed" class="led led-off"></span>
+          <span>Auto (15s)</span>
         </div>
-        <div id="autoProgressWrap" class="progress-bar-bg hidden">
-          <div id="autoProgressBar" class="progress-bar-fill"></div>
-        </div>
+        <button id="analyzeBtn" class="btn-primary-sm" onclick="runAnalysis()">▶ Analizar</button>
+        <label class="switch">
+          <input type="checkbox" id="autoToggle" onchange="toggleAutoMode()" />
+          <span class="slider"></span>
+        </label>
       </div>
-
-      <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">▶ Analizar Ahora</button>
+      <div id="autoProgressWrap" class="progress-bar-bg hidden">
+        <div id="autoProgressBar" class="progress-bar-fill"></div>
+      </div>
     </div>
 
-    <!-- Tarjeta de Señal y Estrategias (Siempre visible) -->
-    <div id="resultCard" class="card">
+    <!-- Tarjeta de Señal y Estrategias -->
+    <div id="resultCard" class="card compact-card">
       <div class="result-top">
-        <span>SEÑAL ACTUAL</span>
-        <span id="resSymbol" class="bold-text">EUR/USD</span>
+        <span>SEÑAL · <strong id="resSymbol" class="bold-text">EUR/USD</strong></span>
+        <span id="resConsensus" class="bold-text">0/5</span>
       </div>
 
       <div id="signalBox" class="signal-box">
         <div>
-          <div id="signalText" class="signal-dir">⏸ EN ESPERA</div>
-          <div id="signalSub" class="muted-small">Pulsa Analizar o activa el modo automático</div>
+          <div id="signalText" class="signal-dir">⏸ ESPERA</div>
+          <div id="signalSub" class="muted-small">Listo para analizar</div>
         </div>
         <div class="price-box">
           <span class="meta-label">PRECIO</span>
@@ -131,27 +111,47 @@
         </div>
       </div>
 
-      <!-- Contador Regresivo de Alta Visibilidad -->
-      <div class="timer-box">
-        <span class="meta-label">CIERRE DE VELA RESTANTE (SINCRONIZADO)</span>
-        <div id="countdownDisplay" class="countdown-big">--:--</div>
+      <div class="timer-meta-row">
+        <div class="timer-box">
+          <span class="meta-label">CIERRE VELA</span>
+          <div id="countdownDisplay" class="countdown-big">--:--</div>
+        </div>
+        <div class="meta-mini">
+          <div><span class="meta-label">PLAZO</span><strong id="resTime">1min</strong></div>
+          <div><span class="meta-label">MODO</span><strong>5 Est.</strong></div>
+        </div>
       </div>
 
-      <div class="meta-grid">
-        <div><span class="meta-label">MÉTODO</span>5 Estrategias</div>
-        <div><span class="meta-label">PLAZO</span><span id="resTime">1 min</span></div>
-        <div><span class="meta-label">CONSENSO</span><span id="resConsensus">0/5</span></div>
-      </div>
-
-      <h4 class="section-subtitle">DECISIONES DE TODAS LAS ESTRATEGIAS</h4>
-      <div id="strategiesList">
-        <div class="strategy-row"><span>1. Tendencia (EMA 9/21)</span><span class="pill neutral">En espera</span></div>
-        <div class="strategy-row"><span>2. Reversión (RSI 7 Wilder)</span><span class="pill neutral">En espera</span></div>
-        <div class="strategy-row"><span>3. Canales (Rango 15)</span><span class="pill neutral">En espera</span></div>
-        <div class="strategy-row"><span>4. Momentum (3 velas)</span><span class="pill neutral">En espera</span></div>
-        <div class="strategy-row"><span>5. Estructura (Precio)</span><span class="pill neutral">En espera</span></div>
+      <div id="strategiesList" class="strategies-compact">
+        <div class="strategy-row"><span>1. Tendencia (EMA 9/21)</span><span class="pill neutral">Espera</span></div>
+        <div class="strategy-row"><span>2. Reversión (RSI 7)</span><span class="pill neutral">Espera</span></div>
+        <div class="strategy-row"><span>3. Canales (Rango 15)</span><span class="pill neutral">Espera</span></div>
+        <div class="strategy-row"><span>4. Momentum (3 velas)</span><span class="pill neutral">Espera</span></div>
+        <div class="strategy-row"><span>5. Estructura (Precio)</span><span class="pill neutral">Espera</span></div>
       </div>
     </div>
+
+    <!-- Configuración API Key al final (uso ocasional) -->
+    <details class="card api-details">
+      <summary class="api-summary">
+        <span class="status-indicator">
+          <span id="apiLed" class="led led-warn"></span>
+          <span id="apiStatusText">API sin verificar</span>
+        </span>
+        <span class="muted-small">Configurar clave</span>
+      </summary>
+      <div class="api-body">
+        <div class="api-status-row">
+          <span class="muted-small">Twelve Data (solo se usa 1 vez)</span>
+          <button class="btn-small" onclick="testConnection()">Probar</button>
+        </div>
+        <div class="api-input-group">
+          <input type="password" id="apiKeyInput" placeholder="Pega tu API Key de Twelve Data..." autocomplete="off" />
+          <button id="toggleKeyBtn" class="btn-icon-sm" onclick="toggleKeyVisibility()" title="Mostrar/ocultar">👁</button>
+          <button class="btn-save" onclick="saveKey()">Guardar</button>
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- PESTAÑA 2: ACTIVOS -->
@@ -183,11 +183,8 @@
     </div>
   </div>
 
-  <!-- Pie de página con créditos -->
   <footer class="app-footer">
-    <div>Versión: <strong>v2.4 (PWA)</strong></div>
-    <div>Diseñador: <strong>Marco Carvacho</strong></div>
-    <div>Actualizado: <strong>31 de diciembre de 2026</strong></div>
+    <span>v2.6 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

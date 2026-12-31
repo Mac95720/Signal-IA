@@ -32,17 +32,21 @@ let autoTimer = null;
 let autoProgressTimer = null;
 let countdownTimer = null;
 let lastDirection = null;
+let isInitialBoot = true;
 
 window.onload = () => {
   const savedKey = localStorage.getItem("td_api_key");
   if (savedKey) {
     document.getElementById("apiKeyInput").value = savedKey;
-    setApiStatus("warn", "Clave cargada (verificando...)");
-    testConnection(true);
+    setApiStatus("warn", "API guardada");
+    testConnection();
   }
   updateMarketBadge();
+  startCountdown(document.getElementById("intervalSelect").value);
   renderAssetsGrid("all");
   renderHistory();
+  setTimeout(() => { isInitialBoot = false; }, 300);
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("service-worker.js").catch(() => {});
   }
@@ -70,7 +74,7 @@ function saveKey() {
     return;
   }
   localStorage.setItem("td_api_key", val);
-  setApiStatus("warn", "Clave guardada. Verificando...");
+  setApiStatus("warn", "Guardada. Verificando...");
   testConnection();
 }
 
@@ -80,32 +84,30 @@ async function testConnection() {
     setApiStatus("err", "Falta API Key");
     return;
   }
-  setApiStatus("warn", "Conectando a Twelve Data...");
+  setApiStatus("warn", "Conectando...");
   try {
     const res = await fetch(`https://api.twelvedata.com/price?symbol=EUR/USD&apikey=${encodeURIComponent(apiKey)}`);
     const data = await res.json();
     if (data.price) {
-      setApiStatus("ok", "Conectado a Twelve Data");
+      setApiStatus("ok", "API Conectada");
     } else {
-      setApiStatus("err", data.message ? "Error: " + data.message.slice(0, 38) : "Clave inválida");
+      setApiStatus("err", data.message ? data.message.slice(0, 32) : "Clave inválida");
     }
   } catch (e) {
-    setApiStatus("err", "Sin conexión de red");
+    setApiStatus("err", "Sin conexión");
   }
 }
 
 function isAssetOpen(asset) {
   if (asset.type === "crypto") return true;
   const now = new Date();
-  const day = now.getUTCDay(); // 0 = Dom, 6 = Sab
+  const day = now.getUTCDay();
   const hour = now.getUTCHours();
 
-  // Fin de semana cerrado para Forex, Acciones y Metales
   if (day === 6) return false;
   if (day === 0 && hour < 22) return false;
   if (day === 5 && hour >= 22) return false;
 
-  // Acciones EE. UU. (NYSE/NASDAQ: 14:30 - 21:00 UTC)
   if (asset.type === "stock") {
     const mins = hour * 60 + now.getUTCMinutes();
     return mins >= (14 * 60 + 30) && mins <= (21 * 60);
@@ -130,7 +132,7 @@ function updateMarketBadge() {
   const region = document.getElementById("marketRegionText");
 
   badge.className = "market-tag " + (open ? "open" : "otc");
-  badge.textContent = open ? "● Banca Abierta" : "● Mercado Cerrado (OTC)";
+  badge.textContent = open ? "● Banca Abierta" : "● OTC / Cerrado";
   region.textContent = asset.region;
 }
 
@@ -146,25 +148,24 @@ function resetStrategiesUI() {
   const txt = document.getElementById("signalText");
   box.className = "signal-box";
   txt.className = "signal-dir";
-  txt.textContent = "⏳ ANALIZANDO...";
-  document.getElementById("signalSub").textContent = "Reiniciando lectura de mercado";
+  txt.textContent = "⏸ ESPERA";
+  document.getElementById("signalSub").textContent = "Pulsa Analizar o Auto";
 
   document.getElementById("strategiesList").innerHTML = `
-    <div class="strategy-row"><span>1. Tendencia (EMA 9/21)</span><span class="pill neutral">Calculando...</span></div>
-    <div class="strategy-row"><span>2. Reversión (RSI 7 Wilder)</span><span class="pill neutral">Calculando...</span></div>
-    <div class="strategy-row"><span>3. Canales (Rango 15)</span><span class="pill neutral">Calculando...</span></div>
-    <div class="strategy-row"><span>4. Momentum (3 velas)</span><span class="pill neutral">Calculando...</span></div>
-    <div class="strategy-row"><span>5. Estructura (Precio)</span><span class="pill neutral">Calculando...</span></div>
+    <div class="strategy-row"><span>1. Tendencia (EMA 9/21)</span><span class="pill neutral">Espera</span></div>
+    <div class="strategy-row"><span>2. Reversión (RSI 7)</span><span class="pill neutral">Espera</span></div>
+    <div class="strategy-row"><span>3. Canales (Rango 15)</span><span class="pill neutral">Espera</span></div>
+    <div class="strategy-row"><span>4. Momentum (3 velas)</span><span class="pill neutral">Espera</span></div>
+    <div class="strategy-row"><span>5. Estructura (Precio)</span><span class="pill neutral">Espera</span></div>
   `;
 }
 
 function onAssetOrIntervalChange() {
+  if (isInitialBoot) return;
   lastDirection = null;
   updateMarketBadge();
+  startCountdown(document.getElementById("intervalSelect").value);
   resetStrategiesUI();
-  if (localStorage.getItem("td_api_key")) {
-    runAnalysis();
-  }
 }
 
 function toggleAutoMode() {
@@ -189,8 +190,7 @@ function toggleAutoMode() {
 
     autoProgressTimer = setInterval(() => {
       elapsed += 250;
-      const pct = Math.min(100, (elapsed / totalMs) * 100);
-      progBar.style.width = pct + "%";
+      progBar.style.width = Math.min(100, (elapsed / totalMs) * 100) + "%";
     }, 250);
 
     autoTimer = setInterval(() => {
@@ -246,12 +246,7 @@ function startCountdown(intervalStr) {
     const m = Math.floor(remaining / 60);
     const s = remaining % 60;
     display.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-
-    if (remaining <= 10) {
-      display.className = "countdown-big warn";
-    } else {
-      display.className = "countdown-big";
-    }
+    display.className = remaining <= 10 ? "countdown-big warn" : "countdown-big";
   };
 
   updateTick();
@@ -303,7 +298,8 @@ function persistHistory() {
 async function runAnalysis() {
   const apiKey = localStorage.getItem("td_api_key");
   if (!apiKey) {
-    setApiStatus("err", "Pega y guarda tu API Key arriba");
+    setApiStatus("err", "Falta API Key");
+    document.getElementById("signalSub").textContent = "Abre 'Configurar clave' abajo";
     return;
   }
 
@@ -312,7 +308,7 @@ async function runAnalysis() {
   const btn = document.getElementById("analyzeBtn");
 
   btn.disabled = true;
-  btn.textContent = "Analizando...";
+  btn.textContent = "⏳...";
 
   try {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=45&apikey=${encodeURIComponent(apiKey)}`;
@@ -320,11 +316,11 @@ async function runAnalysis() {
     const data = await res.json();
 
     if (data.status === "error" || !data.values) {
-      setApiStatus("err", data.message ? data.message.slice(0, 38) : "Error de API");
+      setApiStatus("err", data.message ? data.message.slice(0, 32) : "Error API");
       throw new Error(data.message || "Error al obtener velas");
     }
 
-    setApiStatus("ok", "Conectado (Datos en vivo)");
+    setApiStatus("ok", "API Conectada");
 
     const candles = data.values.slice().reverse();
     const closes = candles.map(c => parseFloat(c.close));
@@ -339,28 +335,28 @@ async function runAnalysis() {
     const ema21 = calcEMA(closes, 21);
     const sTendencia = ema9 > ema21 ? "Alza" : "Caída";
 
-    // 2. Reversión (RSI 7 con suavizado de Wilder)
+    // 2. Reversión (RSI 7 Wilder con umbrales 30 / 70)
     const rsi = calcRSI(closes, 7);
-    const sReversion = rsi < 35 ? "Alza" : (rsi > 65 ? "Caída" : "Sin señal");
+    const sReversion = rsi <= 30 ? "Alza" : (rsi >= 70 ? "Caída" : "Sin señal");
 
-    // 3. Canales (Rango 15 velas)
+    // 3. Canales (Rango 15 velas con sesgo por mitad de canal)
     const max15 = Math.max(...highs.slice(-15));
     const min15 = Math.min(...lows.slice(-15));
     const posCanal = (lastClose - min15) / (max15 - min15 || 1);
-    const sCanales = posCanal < 0.25 ? "Alza" : (posCanal > 0.75 ? "Caída" : "Sin señal");
+    const sCanales = posCanal <= 0.45 ? "Alza" : (posCanal >= 0.55 ? "Caída" : (posCanal < 0.5 ? "Alza" : "Caída"));
 
     // 4. Momentum (3 velas)
     const diff3 = lastClose - closes[Math.max(0, closes.length - 4)];
-    const sMomentum = diff3 > 0 ? "Alza" : "Caída";
+    const sMomentum = diff3 >= 0 ? "Alza" : "Caída";
 
     // 5. Estructura (Precio vs apertura previa)
     const prevOpen = parseFloat(candles[Math.max(0, candles.length - 2)].open);
-    const sEstructura = lastClose > prevOpen ? "Alza" : "Caída";
+    const sEstructura = lastClose >= prevOpen ? "Alza" : "Caída";
 
     const strategies = [
       { name: "1. Tendencia (EMA 9/21)", vote: sTendencia },
       { name: `2. Reversión (RSI ${rsi.toFixed(0)})`, vote: sReversion },
-      { name: "3. Canales (Rango 15)", vote: sCanales },
+      { name: `3. Canales (${Math.round(posCanal * 100)}%)`, vote: sCanales },
       { name: "4. Momentum (3 velas)", vote: sMomentum },
       { name: "5. Estructura (Precio)", vote: sEstructura }
     ];
@@ -387,13 +383,13 @@ async function runAnalysis() {
     const txt = document.getElementById("signalText");
     box.className = "signal-box " + (finalDir === "ALZA" ? "up" : finalDir === "CAÍDA" ? "down" : "");
     txt.className = "signal-dir " + (finalDir === "ALZA" ? "up-text" : finalDir === "CAÍDA" ? "down-text" : "");
-    txt.textContent = finalDir === "ALZA" ? "↑ ALZA" : finalDir === "CAÍDA" ? "↓ CAÍDA" : "⏸ ESPERAR";
+    txt.textContent = finalDir === "ALZA" ? "↑ ALZA" : finalDir === "CAÍDA" ? "↓ CAÍDA" : "⏸ ESPERA";
 
-    const strengthLabel = topVotes >= 4 ? "Confluencia alta" : topVotes === 3 ? "Confluencia media" : "Ruido / Sin consenso";
-    document.getElementById("signalSub").textContent = `${topVotes} de 5 estrategias · ${strengthLabel}`;
+    const strengthLabel = topVotes >= 4 ? "Alta" : topVotes === 3 ? "Media" : "Baja";
+    document.getElementById("signalSub").textContent = `Consenso ${topVotes}/5 (${strengthLabel})`;
 
     document.getElementById("strategiesList").innerHTML = strategies.map(s => {
-      const cls = s.vote === "Alza" ? "up" : s.vote === "Caída" ? "down" : "neutral";
+      const cls = s.vote === "Alza" ? "up" : (s.vote === "Caída" ? "down" : "neutral");
       return `<div class="strategy-row"><span>${s.name}</span><span class="pill ${cls}">${s.vote}</span></div>`;
     }).join("");
 
@@ -422,7 +418,7 @@ async function runAnalysis() {
     if (!document.getElementById("autoToggle").checked) {
       btn.disabled = false;
     }
-    btn.textContent = "▶ Analizar Ahora";
+    btn.textContent = "▶ Analizar";
   }
 }
 
@@ -497,7 +493,7 @@ function renderHistory() {
     <div class="strategy-row">
       <div>
         <strong>${item.symbol}</strong> (${item.interval}) <span class="muted-small">${item.time || ""}</span><br/>
-        <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.8rem; font-weight:700;">${item.dir} @ ${item.price}</span>
+        <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.78rem; font-weight:700;">${item.dir} @ ${item.price}</span>
       </div>
       <div>
         ${item.status === "pending" ? `
