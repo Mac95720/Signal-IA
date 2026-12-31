@@ -2,11 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v2.8 - Panel de Análisis</title>
+  <title>Signal IA v2.9 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,10 +14,9 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v2.8</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v2.9</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
-        <button class="btn-admin" onclick="toggleApiDrawer()" title="Configuración API">⚙ API</button>
       </div>
     </div>
 
@@ -28,9 +27,7 @@
     </div>
   </header>
 
-  <!-- PESTAÑA 1: ANÁLISIS -->
   <div id="tab-analisis">
-    <!-- 1. SEÑAL ALZA / CAÍDA ARRIBA -->
     <div id="signalCard" class="hero-card">
       <div class="hero-top">
         <span class="hero-label">SEÑAL</span>
@@ -43,26 +40,19 @@
           <div id="signalText" class="hero-dir">Espera</div>
           <div id="signalSub" class="hero-sub">Pulsa Analizar o activa Auto</div>
         </div>
-      </div>
-
-      <div class="hero-metrics">
-        <div><span class="meta-label">MÉTODO</span><strong>5 Estrategias</strong></div>
-        <div><span class="meta-label">PLAZO</span><strong id="resTime">1 min</strong></div>
-        <div><span class="meta-label">PRECIO</span><strong id="resPrice">--</strong></div>
+        <div class="hero-price-side">
+          <span class="meta-label">PRECIO</span>
+          <strong id="resPrice" class="price-big">--</strong>
+          <span class="meta-sub"><span id="resTime">1 min</span> · <span id="resConsensus">0/5</span></span>
+        </div>
       </div>
 
       <div class="window-bar">
         <span id="windowStatusText">Ventana activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
-        <span id="resConsensus" class="consensus-badge">0/5</span>
-      </div>
-
-      <div class="consensus-footer">
-        <span class="diamonds">◆ ◆ ◆</span>
-        <span id="consensusSummary">3 de 5 estrategias · Esperando lectura</span>
+        <span class="diamonds">◆ <span id="consensusSummary">3/5</span></span>
       </div>
     </div>
 
-    <!-- 2. CONTROLES -->
     <div class="section-card controls-card">
       <div class="controls-bar">
         <select id="symbolSelect" onchange="onAssetOrIntervalChange()">
@@ -123,32 +113,17 @@
       </div>
     </div>
 
-    <!-- 3. DECISIONES DE TODAS LAS ESTRATEGIAS -->
-    <div class="section-card">
+    <div class="section-card strategies-card">
       <div class="section-title">◆ DECISIONES DE TODAS LAS ESTRATEGIAS</div>
       <div id="strategiesList"></div>
-      <p class="section-note">
-        La fracción indica cuántos indicadores de cada estrategia coinciden con su decisión; el porcentaje es la misma proporción.
-      </p>
     </div>
 
-    <!-- 4. ESTADÍSTICAS AUTO-CHEQUEADAS (ANTES DE JUSTIFICACIÓN) -->
     <div class="stats-grid-3">
-      <div class="stat-box">
-        <div class="stat-num up-text" id="autoWinCount">0</div>
-        <span class="meta-label">ACERTADAS</span>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num teal-text" id="autoWinRate">0%</div>
-        <span class="meta-label">EFECTIVIDAD</span>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num down-text" id="autoLossCount">0</div>
-        <span class="meta-label">FALLADAS</span>
-      </div>
+      <div class="stat-box"><div class="stat-num up-text" id="autoWinCount">0</div><span class="meta-label">ACERTADAS</span></div>
+      <div class="stat-box"><div class="stat-num teal-text" id="autoWinRate">0%</div><span class="meta-label">EFECTIVIDAD</span></div>
+      <div class="stat-box"><div class="stat-num down-text" id="autoLossCount">0</div><span class="meta-label">FALLADAS</span></div>
     </div>
 
-    <!-- 5. JUSTIFICACIÓN -->
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
@@ -156,7 +131,6 @@
       </div>
     </div>
 
-    <!-- 6. API KEY COLAPSADA -->
     <details id="apiDetails" class="section-card api-details">
       <summary class="api-summary">
         <span class="status-indicator">
@@ -167,7 +141,7 @@
       </summary>
       <div class="api-body">
         <div class="api-status-row">
-          <span class="muted-small">Twelve Data (solo se usa 1 vez)</span>
+          <span class="muted-small">Twelve Data (sin llamadas al recargar)</span>
           <button class="btn-small" onclick="testConnection()">Probar</button>
         </div>
         <div class="api-input-group">
@@ -177,9 +151,18 @@
         </div>
       </div>
     </details>
+
+    <div class="section-card pwa-card">
+      <div class="section-title">◆ APP ANDROID (PWA)</div>
+      <div class="pwa-actions">
+        <button id="installBtn" class="btn-pwa install" onclick="installPWA()">📲 Instalar en Android</button>
+        <button id="uninstallBtn" class="btn-pwa uninstall" onclick="uninstallPWA()">🗑 Desinstalar / Limpiar</button>
+        <button id="checkVersionBtn" class="btn-pwa check" onclick="checkAppVersion()">🔄 Verificar versión</button>
+      </div>
+      <div id="pwaStatusText" class="pwa-status">Estado: verificando entorno...</div>
+    </div>
   </div>
 
-  <!-- PESTAÑA 2: ACTIVOS -->
   <div id="tab-activos" class="section-card hidden">
     <h3 class="card-title">Catálogo de Activos y Estado de Bolsa</h3>
     <div class="filter-row">
@@ -190,7 +173,6 @@
     <div id="quickAssets" class="assets-grid"></div>
   </div>
 
-  <!-- PESTAÑA 3: HISTORIAL -->
   <div id="tab-historial" class="hidden">
     <div class="stats-grid-3">
       <div class="stat-box"><div class="stat-num up-text" id="winCount">0</div><span class="meta-label">ACERTADAS</span></div>
@@ -209,7 +191,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v2.8 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v2.9 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

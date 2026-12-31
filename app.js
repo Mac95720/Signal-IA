@@ -1,3 +1,6 @@
+const APP_VERSION = "v2.9";
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en Android."); });
 const CATALOG = [
   { symbol: "USD/CLP", name: "Peso Chileno", type: "forex", region: "Chile / Latam" },
   { symbol: "USD/MXN", name: "Peso Mexicano", type: "forex", region: "México / Latam" },
@@ -39,13 +42,13 @@ window.onload = () => {
   if (savedKey) {
     document.getElementById("apiKeyInput").value = savedKey;
     setApiStatus("warn", "API guardada");
-    testConnection();
   }
   updateMarketBadge();
   renderPlaceholderStrategies();
   startCountdown(document.getElementById("intervalSelect").value);
   renderAssetsGrid("all");
   renderHistory();
+  updatePWAStatus();
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
@@ -504,6 +507,7 @@ async function runAnalysis() {
       persistHistory();
     }
     renderHistory();
+  updatePWAStatus();
   } catch (err) {
     document.getElementById("signalSub").textContent = err.message;
   } finally {
@@ -556,6 +560,7 @@ function clearHistory() {
   historyData = [];
   localStorage.removeItem("signal_history");
   renderHistory();
+  updatePWAStatus();
 }
 
 function renderHistory() {
@@ -595,4 +600,56 @@ function renderHistory() {
       </div>
     </div>
   `).join("");
+}
+
+function isStandaloneMode() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+function updatePWAStatus(extraMsg) {
+  const el = document.getElementById("pwaStatusText");
+  if (!el) return;
+  const mode = isStandaloneMode() ? "Instalada (PWA)" : "Navegador";
+  el.textContent = extraMsg ? `${mode} · ${extraMsg}` : `Versión ${APP_VERSION} · Modo: ${mode}`;
+}
+async function installPWA() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const res = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    updatePWAStatus(res.outcome === "accepted" ? "Instalación iniciada." : "Instalación cancelada.");
+  } else if (isStandaloneMode()) {
+    updatePWAStatus("Ya está instalada en tu pantalla de inicio.");
+  } else {
+    updatePWAStatus("En Chrome Android: menú ⋮ → 'Instalar aplicación'.");
+  }
+}
+async function uninstallPWA() {
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) await r.unregister();
+    }
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      for (const k of keys) await caches.delete(k);
+    }
+    updatePWAStatus("Caché y SW limpiados. Para quitar el ícono: mantén pulsada la app → Desinstalar.");
+  } catch (e) {
+    updatePWAStatus("Quita la app desde Ajustes de Android.");
+  }
+}
+async function checkAppVersion() {
+  const el = document.getElementById("pwaStatusText");
+  el.textContent = "Verificando versión...";
+  try {
+    const res = await fetch(`./manifest.webmanifest?t=${Date.now()}`, { cache: "no-store" });
+    const manifest = await res.json();
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    }
+    el.textContent = `Local: Signal IA ${APP_VERSION} · Servidor: ${manifest.name || APP_VERSION}`;
+  } catch (e) {
+    el.textContent = `Local: Signal IA ${APP_VERSION} · Sin conexión.`;
+  }
 }
