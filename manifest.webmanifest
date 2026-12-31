@@ -1,0 +1,10 @@
+{
+  "name": "Signal IA v2.4",
+  "short_name": "Signal IA",
+  "description": "Panel de análisis técnico en tiempo real conectado a Twelve Data.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "orientation": "portrait"
+}

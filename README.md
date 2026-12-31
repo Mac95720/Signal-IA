@@ -1,21 +1,23 @@
-# Signal IA - Panel de Análisis Técnico
+# Signal IA v2.4 - Panel de Análisis Técnico (PWA)
 
-Aplicación web móvil conectada a **Twelve Data** con análisis manual y automático cada 15 segundos, indicador en vivo de conexión API, detección de horarios bursátiles por país vs. OTC, alertas sonoras y contador regresivo ampliado.
+Aplicación web progresiva (PWA) ligera para análisis técnico en tiempo real conectada a la API de **Twelve Data**, diseñada para alojarse gratuitamente en **GitHub Pages**.
 
-## Correcciones y mejoras en v2.2
-- **Indicador de estado de API en tiempo real:** Barra superior con LED de estado (`Conectada` / `Error` / `Sin clave`) y botón **Probar** para verificar tu API Key de Twelve Data al instante.
-- **Catálogo de activos garantizado:** Los 24 pares (LatAm, Forex Majors/Crosses, Acciones EEUU, Oro y Cripto) ahora vienen precargados directamente en el selector y en la pestaña **Activos**, evitando listas vacías por caché.
-- **Interruptor de Modo Automático mejorado:** Botón tipo *switch* interactivo con LED pulsante y barra de progreso visual de 15 segundos que deshabilita automáticamente el botón manual mientras escanea.
+## Novedades y correcciones en v2.4
+- **Historial deduplicado y controlado:** Ya no se duplican señales en Modo Automático para la misma vela (`symbol + interval + datetime`). El límite de 40 registros se mantiene consistente al guardar y al marcar resultados.
+- **Indicadores mejorados:**
+  - `EMA 9 / EMA 21` inicializada con media simple (SMA).
+  - `RSI 7` con suavizado de **Wilder** para evitar lecturas extremas artificiales.
+  - Solicitud de `45` velas a la API para mayor estabilidad de cálculo.
+- **Contador sincronizado con el cierre real de vela:** Calcula el tiempo restante exacto hasta el cierre del múltiplo de 1, 5 o 15 minutos.
+- **Seguridad y formato de precios:** Campo de API Key oculto (`password`) con botón para mostrar/ocultar (`👁`) y redondeo automático de decimales según el activo.
+- **Soporte PWA real:** Incluye `manifest.webmanifest` y `service-worker.js` para instalación en Android y caché del shell (sin cachear llamadas a la API).
 
-## Nota importante sobre Twelve Data
-Asegúrate de haber confirmado tu correo electrónico en el mensaje de bienvenida de **Twelve Data** (`Please confirm your email address`) para que tu API Key entregue cotizaciones sin errores.
-
-## Subida a GitHub Pages
-1. Descomprime el ZIP y sube los 4 archivos (`index.html`, `style.css`, `app.js`, `README.md`) directamente a la raíz de tu repositorio en GitHub reemplazando los anteriores.
-2. Espera 1 minuto a que GitHub Pages actualice y recarga la página en tu celular.
+## Instalación en GitHub Pages
+1. Descomprime el ZIP y sube los 6 archivos (`index.html`, `style.css`, `app.js`, `manifest.webmanifest`, `service-worker.js`, `README.md`) a la raíz de tu repositorio en GitHub.
+2. Ve a **Settings → Pages** y selecciona la rama `main` (carpeta `/root`).
+3. Abre el enlace en tu teléfono, pega tu API Key de Twelve Data y pulsa **Guardar**.
 
 ---
-
-**Versión:** v2.2  
-**Diseñador de la app:** Marco Carvacho  
-**Fecha de actualización:** 30 de diciembre de 2026
+- **Versión:** v2.4 (PWA)
+- **Diseñador:** Marco Carvacho
+- **Actualizado:** 31 de diciembre de 2026
