@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>EMPIRE IA v2.7 - Panel de Análisis</title>
+  <title>Signal IA v2.8 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <header class="empire-header">
+  <header class="app-header">
     <div class="brand-row">
-      <div class="logo">EMPIRE <span class="badge">IA</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v2.8</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
         <button class="btn-admin" onclick="toggleApiDrawer()" title="Configuración API">⚙ API</button>
@@ -26,64 +26,11 @@
       <button class="tab" onclick="switchTab('activos', this)">💱 Activos</button>
       <button class="tab" onclick="switchTab('historial', this)">📜 Historial</button>
     </div>
-
-    <div class="controls-bar">
-      <select id="symbolSelect" onchange="onAssetOrIntervalChange()">
-        <optgroup label="Latinoamérica (Forex)">
-          <option value="USD/CLP">USD/CLP (Peso Chileno)</option>
-          <option value="USD/MXN">USD/MXN (Peso Mexicano)</option>
-          <option value="USD/BRL">USD/BRL (Real Brasileño)</option>
-          <option value="USD/COP">USD/COP (Peso Colombiano)</option>
-        </optgroup>
-        <optgroup label="Forex Principales y Cruzados">
-          <option value="EUR/USD" selected>EUR/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="AUD/USD">AUD/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-          <option value="USD/CAD">USD/CAD</option>
-          <option value="USD/CHF">USD/CHF</option>
-          <option value="EUR/JPY">EUR/JPY</option>
-          <option value="GBP/JPY">GBP/JPY</option>
-          <option value="EUR/GBP">EUR/GBP</option>
-          <option value="NZD/USD">NZD/USD</option>
-        </optgroup>
-        <optgroup label="Acciones EE. UU.">
-          <option value="AAPL">AAPL (Apple)</option>
-          <option value="TSLA">TSLA (Tesla)</option>
-          <option value="NVDA">NVDA (NVIDIA)</option>
-          <option value="AMZN">AMZN</option>
-          <option value="MSFT">MSFT</option>
-        </optgroup>
-        <optgroup label="Materias Primas y Cripto">
-          <option value="XAU/USD">XAU/USD (Oro)</option>
-          <option value="BTC/USD">BTC/USD (Bitcoin)</option>
-          <option value="ETH/USD">ETH/USD (Ethereum)</option>
-          <option value="SOL/USD">SOL/USD (Solana)</option>
-          <option value="XRP/USD">XRP/USD (Ripple)</option>
-        </optgroup>
-      </select>
-
-      <select id="intervalSelect" onchange="onAssetOrIntervalChange()">
-        <option value="1min">1 min</option>
-        <option value="5min">5 min</option>
-        <option value="15min">15 min</option>
-      </select>
-
-      <button id="analyzeBtn" class="btn-primary-sm" onclick="runAnalysis()">▶</button>
-
-      <label class="switch" title="Modo Automático (15s)">
-        <input type="checkbox" id="autoToggle" onchange="toggleAutoMode()" />
-        <span class="slider"></span>
-      </label>
-    </div>
-
-    <div id="autoProgressWrap" class="progress-bar-bg hidden">
-      <div id="autoProgressBar" class="progress-bar-fill"></div>
-    </div>
   </header>
 
   <!-- PESTAÑA 1: ANÁLISIS -->
   <div id="tab-analisis">
+    <!-- 1. SEÑAL ALZA / CAÍDA ARRIBA -->
     <div id="signalCard" class="hero-card">
       <div class="hero-top">
         <span class="hero-label">SEÑAL</span>
@@ -94,18 +41,18 @@
         <div id="heroArrow" class="hero-arrow neutral">—</div>
         <div class="hero-dir-wrap">
           <div id="signalText" class="hero-dir">Espera</div>
-          <div id="signalSub" class="hero-sub">Pulsa ▶ o activa Auto</div>
+          <div id="signalSub" class="hero-sub">Pulsa Analizar o activa Auto</div>
         </div>
       </div>
 
       <div class="hero-metrics">
-        <div><span class="meta-label">MÉTODO</span><strong>Todas las estrategias</strong></div>
+        <div><span class="meta-label">MÉTODO</span><strong>5 Estrategias</strong></div>
         <div><span class="meta-label">PLAZO</span><strong id="resTime">1 min</strong></div>
         <div><span class="meta-label">PRECIO</span><strong id="resPrice">--</strong></div>
       </div>
 
       <div class="window-bar">
-        <span id="windowStatusText">Ventana de entrada · Cierre en <strong id="countdownDisplay">--:--</strong></span>
+        <span id="windowStatusText">Ventana activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
         <span id="resConsensus" class="consensus-badge">0/5</span>
       </div>
 
@@ -115,7 +62,68 @@
       </div>
     </div>
 
-    <!-- Decisiones de todas las estrategias (motor multi-indicador) -->
+    <!-- 2. CONTROLES -->
+    <div class="section-card controls-card">
+      <div class="controls-bar">
+        <select id="symbolSelect" onchange="onAssetOrIntervalChange()">
+          <optgroup label="Latinoamérica (Forex)">
+            <option value="USD/CLP">USD/CLP (Peso Chileno)</option>
+            <option value="USD/MXN">USD/MXN (Peso Mexicano)</option>
+            <option value="USD/BRL">USD/BRL (Real Brasileño)</option>
+            <option value="USD/COP">USD/COP (Peso Colombiano)</option>
+          </optgroup>
+          <optgroup label="Forex Principales y Cruzados">
+            <option value="EUR/USD" selected>EUR/USD</option>
+            <option value="GBP/USD">GBP/USD</option>
+            <option value="AUD/USD">AUD/USD</option>
+            <option value="USD/JPY">USD/JPY</option>
+            <option value="USD/CAD">USD/CAD</option>
+            <option value="USD/CHF">USD/CHF</option>
+            <option value="EUR/JPY">EUR/JPY</option>
+            <option value="GBP/JPY">GBP/JPY</option>
+            <option value="EUR/GBP">EUR/GBP</option>
+            <option value="NZD/USD">NZD/USD</option>
+          </optgroup>
+          <optgroup label="Acciones EE. UU.">
+            <option value="AAPL">AAPL (Apple)</option>
+            <option value="TSLA">TSLA (Tesla)</option>
+            <option value="NVDA">NVDA (NVIDIA)</option>
+            <option value="AMZN">AMZN</option>
+            <option value="MSFT">MSFT</option>
+          </optgroup>
+          <optgroup label="Materias Primas y Cripto">
+            <option value="XAU/USD">XAU/USD (Oro)</option>
+            <option value="BTC/USD">BTC/USD (Bitcoin)</option>
+            <option value="ETH/USD">ETH/USD (Ethereum)</option>
+            <option value="SOL/USD">SOL/USD (Solana)</option>
+            <option value="XRP/USD">XRP/USD (Ripple)</option>
+          </optgroup>
+        </select>
+
+        <select id="intervalSelect" onchange="onAssetOrIntervalChange()">
+          <option value="1min">1 min</option>
+          <option value="5min">5 min</option>
+          <option value="15min">15 min</option>
+        </select>
+      </div>
+
+      <div class="auto-inline-row">
+        <button id="analyzeBtn" class="btn-primary-md" onclick="runAnalysis()">▶ Analizar</button>
+        <div class="auto-right">
+          <span class="auto-label">Auto (15s)</span>
+          <label class="switch" title="Modo Automático (15s)">
+            <input type="checkbox" id="autoToggle" onchange="toggleAutoMode()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div id="autoProgressWrap" class="progress-bar-bg hidden">
+        <div id="autoProgressBar" class="progress-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- 3. DECISIONES DE TODAS LAS ESTRATEGIAS -->
     <div class="section-card">
       <div class="section-title">◆ DECISIONES DE TODAS LAS ESTRATEGIAS</div>
       <div id="strategiesList"></div>
@@ -124,15 +132,31 @@
       </p>
     </div>
 
-    <!-- Justificación técnica -->
-    <div class="section-card">
-      <div class="section-title">◆ JUSTIFICACIÓN</div>
-      <div id="justificationText" class="justification-body">
-        Sin lectura activa. Conecta tu API Key de Twelve Data y ejecuta un análisis para ver el desglose de EMA, RSI, rango, momentum y estructura.
+    <!-- 4. ESTADÍSTICAS AUTO-CHEQUEADAS (ANTES DE JUSTIFICACIÓN) -->
+    <div class="stats-grid-3">
+      <div class="stat-box">
+        <div class="stat-num up-text" id="autoWinCount">0</div>
+        <span class="meta-label">ACERTADAS</span>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num teal-text" id="autoWinRate">0%</div>
+        <span class="meta-label">EFECTIVIDAD</span>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num down-text" id="autoLossCount">0</div>
+        <span class="meta-label">FALLADAS</span>
       </div>
     </div>
 
-    <!-- API Key colapsada al final -->
+    <!-- 5. JUSTIFICACIÓN -->
+    <div class="section-card">
+      <div class="section-title">◆ JUSTIFICACIÓN</div>
+      <div id="justificationText" class="justification-body">
+        Sin lectura activa. Conecta tu API Key de Twelve Data y ejecuta un análisis para ver el desglose técnico.
+      </div>
+    </div>
+
+    <!-- 6. API KEY COLAPSADA -->
     <details id="apiDetails" class="section-card api-details">
       <summary class="api-summary">
         <span class="status-indicator">
@@ -168,14 +192,14 @@
 
   <!-- PESTAÑA 3: HISTORIAL -->
   <div id="tab-historial" class="hidden">
-    <div class="section-card stats-bar">
-      <div><div class="stat-num up-text" id="winCount">0</div><span class="meta-label">GANADAS</span></div>
-      <div><div class="stat-num" id="winRate">0%</div><span class="meta-label">EFECTIVIDAD</span></div>
-      <div><div class="stat-num down-text" id="lossCount">0</div><span class="meta-label">PERDIDAS</span></div>
+    <div class="stats-grid-3">
+      <div class="stat-box"><div class="stat-num up-text" id="winCount">0</div><span class="meta-label">ACERTADAS</span></div>
+      <div class="stat-box"><div class="stat-num teal-text" id="winRate">0%</div><span class="meta-label">EFECTIVIDAD</span></div>
+      <div class="stat-box"><div class="stat-num down-text" id="lossCount">0</div><span class="meta-label">FALLADAS</span></div>
     </div>
     <div class="section-card">
       <div class="history-header">
-        <span class="muted-small">Últimas señales únicas (máx. 40)</span>
+        <span class="muted-small">Señales auto-verificadas con la vela siguiente (máx. 40)</span>
         <button class="btn-small" onclick="clearHistory()">Limpiar</button>
       </div>
       <div id="historyList">
@@ -185,7 +209,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>EMPIRE IA v2.7 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v2.8 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

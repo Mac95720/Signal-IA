@@ -1,6 +1,6 @@
 {
-  "name": "EMPIRE IA v2.7",
-  "short_name": "EMPIRE IA",
+  "name": "Signal IA v2.8",
+  "short_name": "Signal IA",
   "description": "Panel de análisis técnico multi-indicador conectado a Twelve Data.",
   "start_url": "./index.html",
   "display": "standalone",

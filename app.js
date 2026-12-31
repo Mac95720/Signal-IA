@@ -163,7 +163,7 @@ function onAssetOrIntervalChange() {
   document.getElementById("resTime").textContent = document.getElementById("intervalSelect").value;
   document.getElementById("resPrice").textContent = "--";
   document.getElementById("signalText").textContent = "Espera";
-  document.getElementById("signalSub").textContent = "Pulsa ▶ o activa Auto";
+  document.getElementById("signalSub").textContent = "Pulsa Analizar o activa Auto";
   document.getElementById("heroArrow").className = "hero-arrow neutral";
   document.getElementById("heroArrow").textContent = "—";
   document.getElementById("signalCard").className = "hero-card";
@@ -234,7 +234,6 @@ function startCountdown(intervalStr) {
   clearInterval(countdownTimer);
   const mins = parseInt(intervalStr, 10) || 1;
   const intervalSec = mins * 60;
-  const display = document.getElementById("countdownDisplay");
   const statusTxt = document.getElementById("windowStatusText");
 
   const updateTick = () => {
@@ -243,7 +242,6 @@ function startCountdown(intervalStr) {
     const m = Math.floor(remaining / 60);
     const s = remaining % 60;
     const formatted = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    display.textContent = formatted;
     if (remaining <= 12) {
       statusTxt.innerHTML = `Ventana por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
     } else {
@@ -298,25 +296,15 @@ function evaluateEngine(candles) {
   const lastC = closes[closes.length - 1];
   const lastO = opens[opens.length - 1];
 
-  // 1. Tendencia (6 sub-indicadores)
   const ema5 = calcEMA(closes, 5);
   const ema9 = calcEMA(closes, 9);
   const ema21 = calcEMA(closes, 21);
   const sma20 = calcSMA(closes, 20);
   const prevEma9 = calcEMA(closes.slice(0, -1), 9);
-  const tChecks = [
-    ema5 > ema9,
-    ema9 > ema21,
-    lastC > ema21,
-    lastC > sma20,
-    ema9 > prevEma9,
-    ema5 > ema21
-  ];
+  const tChecks = [ema5 > ema9, ema9 > ema21, lastC > ema21, lastC > sma20, ema9 > prevEma9, ema5 > ema21];
   const tUp = tChecks.filter(Boolean).length;
-  const tDown = tChecks.length - tUp;
-  const tVote = voteFromScore(tUp, tDown, 6);
+  const tVote = voteFromScore(tUp, tChecks.length - tUp, 6);
 
-  // 2. Reversión (6 sub-indicadores, RSI 7 en 30/70)
   const rsi7 = calcRSI(closes, 7);
   const rsi14 = calcRSI(closes, 14);
   const low14 = Math.min(...lows.slice(-14));
@@ -330,11 +318,8 @@ function evaluateEngine(candles) {
     (lastC - lastO) < 0 && rsi7 < 45 ? 1 : ((lastC - lastO) > 0 && rsi7 > 55 ? -1 : 0),
     rsi7 < rsi14 ? 1 : -1
   ];
-  const rUp = rVotes.filter(v => v > 0).length;
-  const rDown = rVotes.filter(v => v < 0).length;
-  const rVote = voteFromScore(rUp, rDown, 6);
+  const rVote = voteFromScore(rVotes.filter(v => v > 0).length, rVotes.filter(v => v < 0).length, 6);
 
-  // 3. Canales (5 sub-indicadores)
   const max15 = Math.max(...highs.slice(-15));
   const min15 = Math.min(...lows.slice(-15));
   const pos = (lastC - min15) / (max15 - min15 || 1);
@@ -345,11 +330,8 @@ function evaluateEngine(candles) {
     closes[closes.length - 1] > closes[closes.length - 2] && pos < 0.45 ? 1 : (closes[closes.length - 1] < closes[closes.length - 2] && pos > 0.55 ? -1 : 0),
     (max15 - lastC) > (lastC - min15) ? 1 : -1
   ];
-  const cUp = cVotes.filter(v => v > 0).length;
-  const cDown = cVotes.filter(v => v < 0).length;
-  const cVote = voteFromScore(cUp, cDown, 5);
+  const cVote = voteFromScore(cVotes.filter(v => v > 0).length, cVotes.filter(v => v < 0).length, 5);
 
-  // 4. Momentum (7 sub-indicadores)
   const mChecks = [
     closes[closes.length - 1] > closes[closes.length - 2],
     closes[closes.length - 2] > closes[closes.length - 3],
@@ -360,10 +342,8 @@ function evaluateEngine(candles) {
     Math.abs(lastC - lastO) >= Math.abs(closes[closes.length - 2] - opens[opens.length - 2]) * 0.5
   ];
   const mUp = mChecks.filter(Boolean).length;
-  const mDown = mChecks.length - mUp;
-  const mVote = voteFromScore(mUp, mDown, 7);
+  const mVote = voteFromScore(mUp, mChecks.length - mUp, 7);
 
-  // 5. Estructura (5 sub-indicadores)
   const prevOpen = opens[opens.length - 2];
   const prevHigh = highs[highs.length - 2];
   const prevLow = lows[lows.length - 2];
@@ -375,8 +355,7 @@ function evaluateEngine(candles) {
     lows[lows.length - 1] >= prevLow
   ];
   const eUp = eChecks.filter(Boolean).length;
-  const eDown = eChecks.length - eUp;
-  const eVote = voteFromScore(eUp, eDown, 5);
+  const eVote = voteFromScore(eUp, eChecks.length - eUp, 5);
 
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
@@ -392,9 +371,29 @@ function evaluateEngine(candles) {
   if (upStrats > downStrats && upStrats >= 3) finalDir = "ALZA";
   else if (downStrats > upStrats && downStrats >= 3) finalDir = "CAÍDA";
 
-  const justification = `${strategies.filter(s => s.vote.dir === "Alza").length} a favor de Alza, ${strategies.filter(s => s.vote.dir === "Caída").length} a favor de Caída y ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal. RSI(7)=${rsi7.toFixed(1)}, posición de canal=${(pos * 100).toFixed(0)}%.`;
+  const justification = `${upStrats} a favor de Alza, ${downStrats} a favor de Caída y ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal. RSI(7)=${rsi7.toFixed(1)}, posición de canal=${(pos * 100).toFixed(0)}%.`;
 
   return { strategies, upStrats, downStrats, finalDir, justification, lastC };
+}
+
+// Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
+function autoVerifyPending(symbol, interval, candles) {
+  let changed = false;
+  historyData = historyData.map(item => {
+    if (item.status !== "pending" || item.symbol !== symbol || item.interval !== interval) return item;
+    const idx = candles.findIndex(c => c.datetime === item.candleTime);
+    if (idx !== -1 && idx + 1 < candles.length) {
+      const nextClose = parseFloat(candles[idx + 1].close);
+      const entry = parseFloat(item.rawPrice);
+      if (!Number.isNaN(nextClose) && !Number.isNaN(entry) && nextClose !== entry) {
+        const won = (item.dir === "ALZA" && nextClose > entry) || (item.dir === "CAÍDA" && nextClose < entry);
+        changed = true;
+        return { ...item, status: won ? "win" : "loss", resolvedPrice: formatPrice(symbol, nextClose), autoVerified: true };
+      }
+    }
+    return item;
+  });
+  if (changed) persistHistory();
 }
 
 function persistHistory() {
@@ -414,7 +413,7 @@ async function runAnalysis() {
   const interval = document.getElementById("intervalSelect").value;
   const btn = document.getElementById("analyzeBtn");
   btn.disabled = true;
-  btn.textContent = "⏳";
+  btn.textContent = "⏳ Analizando...";
 
   try {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=45&apikey=${encodeURIComponent(apiKey)}`;
@@ -428,6 +427,11 @@ async function runAnalysis() {
     setApiStatus("ok", "API Conectada");
     const candles = data.values.slice().reverse();
     const lastCandle = candles[candles.length - 1];
+
+    // 1. Auto-verificar señales anteriores de este par/plazo
+    autoVerifyPending(symbol, interval, candles);
+
+    // 2. Evaluar señal actual
     const engine = evaluateEngine(candles);
     const formattedPrice = formatPrice(symbol, engine.lastC);
 
@@ -487,21 +491,24 @@ async function runAnalysis() {
       historyData.unshift({
         id: Date.now(),
         candleKey,
+        candleTime: lastCandle.datetime || "",
         symbol,
         interval,
         dir: engine.finalDir,
+        rawPrice: engine.lastC,
         price: formattedPrice,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        status: "pending"
+        status: "pending",
+        autoVerified: false
       });
       persistHistory();
-      renderHistory();
     }
+    renderHistory();
   } catch (err) {
     document.getElementById("signalSub").textContent = err.message;
   } finally {
     if (!document.getElementById("autoToggle").checked) btn.disabled = false;
-    btn.textContent = "▶";
+    btn.textContent = "▶ Analizar";
   }
 }
 
@@ -545,12 +552,6 @@ function renderAssetsGrid(filterMode) {
   });
 }
 
-function markTrade(id, status) {
-  historyData = historyData.map(item => item.id === id ? { ...item, status } : item);
-  persistHistory();
-  renderHistory();
-}
-
 function clearHistory() {
   historyData = [];
   localStorage.removeItem("signal_history");
@@ -561,9 +562,18 @@ function renderHistory() {
   const wins = historyData.filter(i => i.status === "win").length;
   const losses = historyData.filter(i => i.status === "loss").length;
   const total = wins + losses;
+  const rate = total ? Math.round((wins / total) * 100) + "%" : "0%";
+
+  // Cuadros auto-chequeados en Análisis (antes de Justificación)
+  document.getElementById("autoWinCount").textContent = wins;
+  document.getElementById("autoLossCount").textContent = losses;
+  document.getElementById("autoWinRate").textContent = rate;
+
+  // Cuadros en pestaña Historial
   document.getElementById("winCount").textContent = wins;
   document.getElementById("lossCount").textContent = losses;
-  document.getElementById("winRate").textContent = total ? Math.round((wins / total) * 100) + "%" : "0%";
+  document.getElementById("winRate").textContent = rate;
+
   const container = document.getElementById("historyList");
   if (!historyData.length) {
     container.innerHTML = `<p class="empty-msg">Aún no hay señales registradas.</p>`;
@@ -574,13 +584,13 @@ function renderHistory() {
       <div class="strat-row-top">
         <div>
           <strong>${item.symbol}</strong> (${item.interval}) <span class="muted-small">${item.time || ""}</span><br/>
-          <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.76rem;font-weight:800;">${item.dir} @ ${item.price}</span>
+          <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.84rem;font-weight:800;">${item.dir} @ ${item.price}</span>
+          ${item.resolvedPrice ? `<span class="muted-small"> → ${item.resolvedPrice}</span>` : ""}
         </div>
         <div>
-          ${item.status === "pending" ? `
-            <button class="pill up" style="border:none;cursor:pointer;" onclick="markTrade(${item.id}, 'win')">✔</button>
-            <button class="pill down" style="border:none;cursor:pointer;" onclick="markTrade(${item.id}, 'loss')">✖</button>
-          ` : `<span class="pill ${item.status === "win" ? "up" : "down"}">${item.status === "win" ? "GANADA" : "PERDIDA"}</span>`}
+          ${item.status === "pending"
+            ? `<span class="pill neutral">Pendiente</span>`
+            : `<span class="pill ${item.status === "win" ? "up" : "down"}">${item.status === "win" ? "ACERTADA" : "FALLADA"}</span>`}
         </div>
       </div>
     </div>
