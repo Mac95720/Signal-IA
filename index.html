@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Signal IA - Panel de Análisis</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <div class="logo">SIGNAL <span class="badge">IA</span></div>
+    <button class="btn-icon" onclick="toggleConfig()">⚙️ API Key</button>
+  </header>
+
+  <div id="configPanel" class="card hidden">
+    <label class="field-label">Tu API Key de Twelve Data:</label>
+    <div class="input-row">
+      <input type="password" id="apiKeyInput" placeholder="Pega tu clave aquí..." />
+      <button class="btn-primary btn-auto" onclick="saveKey()">Guardar</button>
+    </div>
+    <p class="hint">Se guarda localmente en tu dispositivo (localStorage).</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('analisis', this)">📊 Análisis</div>
+    <div class="tab" onclick="switchTab('activos', this)">💱 Activos</div>
+    <div class="tab" onclick="switchTab('historial', this)">📜 Historial</div>
+  </div>
+
+  <!-- PESTAÑA 1: ANÁLISIS -->
+  <div id="tab-analisis">
+    <div class="card">
+      <div class="controls">
+        <select id="symbolSelect">
+          <option value="EUR/USD">EUR/USD</option>
+          <option value="AUD/USD">AUD/USD</option>
+          <option value="GBP/USD">GBP/USD</option>
+          <option value="USD/JPY">USD/JPY</option>
+          <option value="USD/CAD">USD/CAD</option>
+          <option value="CAD/CHF">CAD/CHF</option>
+          <option value="EUR/JPY">EUR/JPY</option>
+          <option value="BTC/USD">BTC/USD</option>
+        </select>
+        <select id="intervalSelect">
+          <option value="1min">1 min</option>
+          <option value="5min">5 min</option>
+          <option value="15min">15 min</option>
+        </select>
+      </div>
+      <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">Iniciar análisis</button>
+    </div>
+
+    <div id="resultCard" class="card hidden">
+      <div class="card-top">
+        <span>SEÑAL DETECTADA</span>
+        <span id="resSymbol" class="symbol-title">EUR/USD</span>
+      </div>
+
+      <div id="signalBox" class="signal-box">
+        <div>
+          <div id="signalText" class="signal-dir">--</div>
+          <div id="signalSub" class="signal-sub">Esperando datos</div>
+        </div>
+        <div class="price-col">
+          <span class="meta-label">PRECIO</span>
+          <strong id="resPrice" class="price-val">0.00000</strong>
+        </div>
+      </div>
+
+      <div id="timerBanner" class="timer-banner">
+        Ventana de entrada abierta: <strong id="countdownText">60s</strong>
+      </div>
+
+      <div class="meta-grid">
+        <div><span class="meta-label">MÉTODO</span>Todas</div>
+        <div><span class="meta-label">PLAZO</span><span id="resTime">1 min</span></div>
+        <div><span class="meta-label">CONSENSO</span><span id="resConsensus">0/5</span></div>
+      </div>
+
+      <h4 class="section-title">DECISIONES DE TODAS LAS ESTRATEGIAS</h4>
+      <div id="strategiesList"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: ACTIVOS -->
+  <div id="tab-activos" class="card hidden">
+    <h3 class="panel-title">Pares disponibles (Twelve Data)</h3>
+    <p class="hint">Toca un par para analizarlo al instante:</p>
+    <div id="quickAssets" class="assets-grid"></div>
+  </div>
+
+  <!-- PESTAÑA 3: HISTORIAL -->
+  <div id="tab-historial" class="hidden">
+    <div class="card stats-bar">
+      <div><div class="stat-num up-text" id="winCount">0</div><span class="meta-label">GANADAS</span></div>
+      <div><div class="stat-num" id="winRate">0%</div><span class="meta-label">EFECTIVIDAD</span></div>
+      <div><div class="stat-num down-text" id="lossCount">0</div><span class="meta-label">PERDIDAS</span></div>
+    </div>
+    <div class="card" id="historyList">
+      <p class="empty-msg">Aún no hay señales registradas.</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
