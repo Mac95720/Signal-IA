@@ -1,10 +1,10 @@
 {
-  "name": "Signal IA v2.6",
-  "short_name": "Signal IA",
-  "description": "Panel de análisis técnico en tiempo real conectado a Twelve Data.",
+  "name": "EMPIRE IA v2.7",
+  "short_name": "EMPIRE IA",
+  "description": "Panel de análisis técnico multi-indicador conectado a Twelve Data.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b0f17",
-  "theme_color": "#0b0f17",
+  "background_color": "#060e12",
+  "theme_color": "#060e12",
   "orientation": "portrait"
 }

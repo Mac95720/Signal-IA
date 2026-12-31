@@ -42,6 +42,7 @@ window.onload = () => {
     testConnection();
   }
   updateMarketBadge();
+  renderPlaceholderStrategies();
   startCountdown(document.getElementById("intervalSelect").value);
   renderAssetsGrid("all");
   renderHistory();
@@ -51,6 +52,13 @@ window.onload = () => {
     navigator.serviceWorker.register("service-worker.js").catch(() => {});
   }
 };
+
+function toggleApiDrawer() {
+  const details = document.getElementById("apiDetails");
+  switchTab("analisis", document.querySelectorAll(".tab")[0]);
+  details.open = true;
+  details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 
 function setApiStatus(state, text) {
   const led = document.getElementById("apiLed");
@@ -88,11 +96,8 @@ async function testConnection() {
   try {
     const res = await fetch(`https://api.twelvedata.com/price?symbol=EUR/USD&apikey=${encodeURIComponent(apiKey)}`);
     const data = await res.json();
-    if (data.price) {
-      setApiStatus("ok", "API Conectada");
-    } else {
-      setApiStatus("err", data.message ? data.message.slice(0, 32) : "Clave inválida");
-    }
+    if (data.price) setApiStatus("ok", "API Conectada");
+    else setApiStatus("err", data.message ? data.message.slice(0, 32) : "Clave inválida");
   } catch (e) {
     setApiStatus("err", "Sin conexión");
   }
@@ -103,11 +108,9 @@ function isAssetOpen(asset) {
   const now = new Date();
   const day = now.getUTCDay();
   const hour = now.getUTCHours();
-
   if (day === 6) return false;
   if (day === 0 && hour < 22) return false;
   if (day === 5 && hour >= 22) return false;
-
   if (asset.type === "stock") {
     const mins = hour * 60 + now.getUTCMinutes();
     return mins >= (14 * 60 + 30) && mins <= (21 * 60);
@@ -128,36 +131,28 @@ function updateMarketBadge() {
   const sym = document.getElementById("symbolSelect").value;
   const asset = CATALOG.find(a => a.symbol === sym) || { type: "forex", region: "Global" };
   const open = isAssetOpen(asset);
-  const badge = document.getElementById("marketStatusBadge");
-  const region = document.getElementById("marketRegionText");
-
-  badge.className = "market-tag " + (open ? "open" : "otc");
-  badge.textContent = open ? "● Banca Abierta" : "● OTC / Cerrado";
-  region.textContent = asset.region;
+  const pill = document.getElementById("marketStatusPill");
+  pill.className = "market-pill " + (open ? "open" : "otc");
+  pill.textContent = open ? `● ${sym} · ABIERTA` : `● ${sym} OTC`;
 }
 
-function resetStrategiesUI() {
-  const sym = document.getElementById("symbolSelect").value;
-  const interval = document.getElementById("intervalSelect").value;
-  document.getElementById("resSymbol").textContent = sym;
-  document.getElementById("resTime").textContent = interval;
-  document.getElementById("resPrice").textContent = "--";
-  document.getElementById("resConsensus").textContent = "0/5";
-
-  const box = document.getElementById("signalBox");
-  const txt = document.getElementById("signalText");
-  box.className = "signal-box";
-  txt.className = "signal-dir";
-  txt.textContent = "⏸ ESPERA";
-  document.getElementById("signalSub").textContent = "Pulsa Analizar o Auto";
-
-  document.getElementById("strategiesList").innerHTML = `
-    <div class="strategy-row"><span>1. Tendencia (EMA 9/21)</span><span class="pill neutral">Espera</span></div>
-    <div class="strategy-row"><span>2. Reversión (RSI 7)</span><span class="pill neutral">Espera</span></div>
-    <div class="strategy-row"><span>3. Canales (Rango 15)</span><span class="pill neutral">Espera</span></div>
-    <div class="strategy-row"><span>4. Momentum (3 velas)</span><span class="pill neutral">Espera</span></div>
-    <div class="strategy-row"><span>5. Estructura (Precio)</span><span class="pill neutral">Espera</span></div>
-  `;
+function renderPlaceholderStrategies() {
+  const defs = [
+    ["Tendencia", "0/6", "EMA 5/9/21 · SMA 20 · Pendiente EMA 9 · Cruce"],
+    ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
+    ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
+    ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
+    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
+  ];
+  document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => `
+    <div class="strat-item">
+      <div class="strat-row-top">
+        <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
+        <span class="pill neutral">sin señal</span>
+      </div>
+      <div class="strat-detail">${detail}</div>
+    </div>
+  `).join("");
 }
 
 function onAssetOrIntervalChange() {
@@ -165,13 +160,19 @@ function onAssetOrIntervalChange() {
   lastDirection = null;
   updateMarketBadge();
   startCountdown(document.getElementById("intervalSelect").value);
-  resetStrategiesUI();
+  document.getElementById("resTime").textContent = document.getElementById("intervalSelect").value;
+  document.getElementById("resPrice").textContent = "--";
+  document.getElementById("signalText").textContent = "Espera";
+  document.getElementById("signalSub").textContent = "Pulsa ▶ o activa Auto";
+  document.getElementById("heroArrow").className = "hero-arrow neutral";
+  document.getElementById("heroArrow").textContent = "—";
+  document.getElementById("signalCard").className = "hero-card";
+  renderPlaceholderStrategies();
 }
 
 function toggleAutoMode() {
   const isAuto = document.getElementById("autoToggle").checked;
   const manualBtn = document.getElementById("analyzeBtn");
-  const autoLed = document.getElementById("autoLed");
   const progWrap = document.getElementById("autoProgressWrap");
   const progBar = document.getElementById("autoProgressBar");
 
@@ -180,19 +181,15 @@ function toggleAutoMode() {
 
   if (isAuto) {
     manualBtn.disabled = true;
-    autoLed.className = "led led-pulse";
     progWrap.classList.remove("hidden");
-
     runAnalysis();
     let elapsed = 0;
     const totalMs = 15000;
     progBar.style.width = "0%";
-
     autoProgressTimer = setInterval(() => {
       elapsed += 250;
       progBar.style.width = Math.min(100, (elapsed / totalMs) * 100) + "%";
     }, 250);
-
     autoTimer = setInterval(() => {
       elapsed = 0;
       progBar.style.width = "0%";
@@ -200,7 +197,6 @@ function toggleAutoMode() {
     }, totalMs);
   } else {
     manualBtn.disabled = false;
-    autoLed.className = "led led-off";
     progWrap.classList.add("hidden");
     progBar.style.width = "0%";
   }
@@ -239,55 +235,166 @@ function startCountdown(intervalStr) {
   const mins = parseInt(intervalStr, 10) || 1;
   const intervalSec = mins * 60;
   const display = document.getElementById("countdownDisplay");
+  const statusTxt = document.getElementById("windowStatusText");
 
   const updateTick = () => {
     const nowSec = Math.floor(Date.now() / 1000);
     const remaining = intervalSec - (nowSec % intervalSec);
     const m = Math.floor(remaining / 60);
     const s = remaining % 60;
-    display.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    display.className = remaining <= 10 ? "countdown-big warn" : "countdown-big";
+    const formatted = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    display.textContent = formatted;
+    if (remaining <= 12) {
+      statusTxt.innerHTML = `Ventana por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
+    } else {
+      statusTxt.innerHTML = `Ventana activa · Cierre en <strong id="countdownDisplay">${formatted}</strong>`;
+    }
   };
-
   updateTick();
   countdownTimer = setInterval(updateTick, 1000);
 }
 
 function calcEMA(prices, period) {
-  if (prices.length < period) {
-    return prices.reduce((a, b) => a + b, 0) / prices.length;
-  }
+  if (prices.length < period) return prices.reduce((a, b) => a + b, 0) / prices.length;
   const k = 2 / (period + 1);
   let ema = prices.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  for (let i = period; i < prices.length; i++) {
-    ema = prices[i] * k + ema * (1 - k);
-  }
+  for (let i = period; i < prices.length; i++) ema = prices[i] * k + ema * (1 - k);
   return ema;
+}
+
+function calcSMA(prices, period) {
+  const slice = prices.slice(-period);
+  return slice.reduce((a, b) => a + b, 0) / slice.length;
 }
 
 function calcRSI(prices, period = 7) {
   if (prices.length <= period) return 50;
-  let avgGain = 0;
-  let avgLoss = 0;
+  let avgGain = 0, avgLoss = 0;
   for (let i = 1; i <= period; i++) {
-    const diff = prices[i] - prices[i - 1];
-    if (diff >= 0) avgGain += diff;
-    else avgLoss -= diff;
+    const d = prices[i] - prices[i - 1];
+    if (d >= 0) avgGain += d; else avgLoss -= d;
   }
-  avgGain /= period;
-  avgLoss /= period;
-
+  avgGain /= period; avgLoss /= period;
   for (let i = period + 1; i < prices.length; i++) {
-    const diff = prices[i] - prices[i - 1];
-    const gain = diff > 0 ? diff : 0;
-    const loss = diff < 0 ? -diff : 0;
-    avgGain = (avgGain * (period - 1) + gain) / period;
-    avgLoss = (avgLoss * (period - 1) + loss) / period;
+    const d = prices[i] - prices[i - 1];
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
   }
-
   if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
-  const rs = avgGain / avgLoss;
-  return 100 - (100 / (1 + rs));
+  return 100 - (100 / (1 + avgGain / avgLoss));
+}
+
+function voteFromScore(up, down, total) {
+  if (up > down && up >= Math.ceil(total * 0.5)) return { dir: "Alza", count: up };
+  if (down > up && down >= Math.ceil(total * 0.5)) return { dir: "Caída", count: down };
+  return { dir: "sin señal", count: Math.max(up, down) };
+}
+
+function evaluateEngine(candles) {
+  const closes = candles.map(c => parseFloat(c.close));
+  const opens = candles.map(c => parseFloat(c.open));
+  const highs = candles.map(c => parseFloat(c.high));
+  const lows = candles.map(c => parseFloat(c.low));
+  const lastC = closes[closes.length - 1];
+  const lastO = opens[opens.length - 1];
+
+  // 1. Tendencia (6 sub-indicadores)
+  const ema5 = calcEMA(closes, 5);
+  const ema9 = calcEMA(closes, 9);
+  const ema21 = calcEMA(closes, 21);
+  const sma20 = calcSMA(closes, 20);
+  const prevEma9 = calcEMA(closes.slice(0, -1), 9);
+  const tChecks = [
+    ema5 > ema9,
+    ema9 > ema21,
+    lastC > ema21,
+    lastC > sma20,
+    ema9 > prevEma9,
+    ema5 > ema21
+  ];
+  const tUp = tChecks.filter(Boolean).length;
+  const tDown = tChecks.length - tUp;
+  const tVote = voteFromScore(tUp, tDown, 6);
+
+  // 2. Reversión (6 sub-indicadores, RSI 7 en 30/70)
+  const rsi7 = calcRSI(closes, 7);
+  const rsi14 = calcRSI(closes, 14);
+  const low14 = Math.min(...lows.slice(-14));
+  const high14 = Math.max(...highs.slice(-14));
+  const stoch = ((lastC - low14) / (high14 - low14 || 1)) * 100;
+  const rVotes = [
+    rsi7 <= 30 ? 1 : (rsi7 >= 70 ? -1 : 0),
+    rsi14 <= 35 ? 1 : (rsi14 >= 65 ? -1 : 0),
+    stoch <= 25 ? 1 : (stoch >= 75 ? -1 : 0),
+    lastC < sma20 && rsi7 < 50 ? 1 : (lastC > sma20 && rsi7 > 50 ? -1 : 0),
+    (lastC - lastO) < 0 && rsi7 < 45 ? 1 : ((lastC - lastO) > 0 && rsi7 > 55 ? -1 : 0),
+    rsi7 < rsi14 ? 1 : -1
+  ];
+  const rUp = rVotes.filter(v => v > 0).length;
+  const rDown = rVotes.filter(v => v < 0).length;
+  const rVote = voteFromScore(rUp, rDown, 6);
+
+  // 3. Canales (5 sub-indicadores)
+  const max15 = Math.max(...highs.slice(-15));
+  const min15 = Math.min(...lows.slice(-15));
+  const pos = (lastC - min15) / (max15 - min15 || 1);
+  const cVotes = [
+    pos < 0.3 ? 1 : (pos > 0.7 ? -1 : 0),
+    lastC <= min15 * 1.001 ? 1 : (lastC >= max15 * 0.999 ? -1 : 0),
+    pos < 0.5 ? 1 : -1,
+    closes[closes.length - 1] > closes[closes.length - 2] && pos < 0.45 ? 1 : (closes[closes.length - 1] < closes[closes.length - 2] && pos > 0.55 ? -1 : 0),
+    (max15 - lastC) > (lastC - min15) ? 1 : -1
+  ];
+  const cUp = cVotes.filter(v => v > 0).length;
+  const cDown = cVotes.filter(v => v < 0).length;
+  const cVote = voteFromScore(cUp, cDown, 5);
+
+  // 4. Momentum (7 sub-indicadores)
+  const mChecks = [
+    closes[closes.length - 1] > closes[closes.length - 2],
+    closes[closes.length - 2] > closes[closes.length - 3],
+    closes[closes.length - 3] > closes[closes.length - 4],
+    lastC > closes[closes.length - 4],
+    lastC > closes[closes.length - 6],
+    lastC > lastO,
+    Math.abs(lastC - lastO) >= Math.abs(closes[closes.length - 2] - opens[opens.length - 2]) * 0.5
+  ];
+  const mUp = mChecks.filter(Boolean).length;
+  const mDown = mChecks.length - mUp;
+  const mVote = voteFromScore(mUp, mDown, 7);
+
+  // 5. Estructura (5 sub-indicadores)
+  const prevOpen = opens[opens.length - 2];
+  const prevHigh = highs[highs.length - 2];
+  const prevLow = lows[lows.length - 2];
+  const eChecks = [
+    lastC > prevOpen,
+    lastC > prevHigh,
+    lastC > prevLow,
+    highs[highs.length - 1] >= prevHigh,
+    lows[lows.length - 1] >= prevLow
+  ];
+  const eUp = eChecks.filter(Boolean).length;
+  const eDown = eChecks.length - eUp;
+  const eVote = voteFromScore(eUp, eDown, 5);
+
+  const strategies = [
+    { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
+    { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
+    { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
+    { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
+    { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
+  ];
+
+  const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
+  const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
+  let finalDir = "NEUTRAL";
+  if (upStrats > downStrats && upStrats >= 3) finalDir = "ALZA";
+  else if (downStrats > upStrats && downStrats >= 3) finalDir = "CAÍDA";
+
+  const justification = `${strategies.filter(s => s.vote.dir === "Alza").length} a favor de Alza, ${strategies.filter(s => s.vote.dir === "Caída").length} a favor de Caída y ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal. RSI(7)=${rsi7.toFixed(1)}, posición de canal=${(pos * 100).toFixed(0)}%.`;
+
+  return { strategies, upStrats, downStrats, finalDir, justification, lastC };
 }
 
 function persistHistory() {
@@ -299,112 +406,90 @@ async function runAnalysis() {
   const apiKey = localStorage.getItem("td_api_key");
   if (!apiKey) {
     setApiStatus("err", "Falta API Key");
-    document.getElementById("signalSub").textContent = "Abre 'Configurar clave' abajo";
+    document.getElementById("signalSub").textContent = "Toca '⚙ API' arriba para configurar";
     return;
   }
 
   const symbol = document.getElementById("symbolSelect").value;
   const interval = document.getElementById("intervalSelect").value;
   const btn = document.getElementById("analyzeBtn");
-
   btn.disabled = true;
-  btn.textContent = "⏳...";
+  btn.textContent = "⏳";
 
   try {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=45&apikey=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url);
     const data = await res.json();
-
     if (data.status === "error" || !data.values) {
       setApiStatus("err", data.message ? data.message.slice(0, 32) : "Error API");
       throw new Error(data.message || "Error al obtener velas");
     }
 
     setApiStatus("ok", "API Conectada");
-
     const candles = data.values.slice().reverse();
-    const closes = candles.map(c => parseFloat(c.close));
-    const highs = candles.map(c => parseFloat(c.high));
-    const lows = candles.map(c => parseFloat(c.low));
     const lastCandle = candles[candles.length - 1];
-    const lastClose = closes[closes.length - 1];
-    const formattedPrice = formatPrice(symbol, lastClose);
+    const engine = evaluateEngine(candles);
+    const formattedPrice = formatPrice(symbol, engine.lastC);
 
-    // 1. Tendencia (EMA 9 vs EMA 21)
-    const ema9 = calcEMA(closes, 9);
-    const ema21 = calcEMA(closes, 21);
-    const sTendencia = ema9 > ema21 ? "Alza" : "Caída";
-
-    // 2. Reversión (RSI 7 Wilder con umbrales 30 / 70)
-    const rsi = calcRSI(closes, 7);
-    const sReversion = rsi <= 30 ? "Alza" : (rsi >= 70 ? "Caída" : "Sin señal");
-
-    // 3. Canales (Rango 15 velas con sesgo por mitad de canal)
-    const max15 = Math.max(...highs.slice(-15));
-    const min15 = Math.min(...lows.slice(-15));
-    const posCanal = (lastClose - min15) / (max15 - min15 || 1);
-    const sCanales = posCanal <= 0.45 ? "Alza" : (posCanal >= 0.55 ? "Caída" : (posCanal < 0.5 ? "Alza" : "Caída"));
-
-    // 4. Momentum (3 velas)
-    const diff3 = lastClose - closes[Math.max(0, closes.length - 4)];
-    const sMomentum = diff3 >= 0 ? "Alza" : "Caída";
-
-    // 5. Estructura (Precio vs apertura previa)
-    const prevOpen = parseFloat(candles[Math.max(0, candles.length - 2)].open);
-    const sEstructura = lastClose >= prevOpen ? "Alza" : "Caída";
-
-    const strategies = [
-      { name: "1. Tendencia (EMA 9/21)", vote: sTendencia },
-      { name: `2. Reversión (RSI ${rsi.toFixed(0)})`, vote: sReversion },
-      { name: `3. Canales (${Math.round(posCanal * 100)}%)`, vote: sCanales },
-      { name: "4. Momentum (3 velas)", vote: sMomentum },
-      { name: "5. Estructura (Precio)", vote: sEstructura }
-    ];
-
-    const upVotes = strategies.filter(s => s.vote === "Alza").length;
-    const downVotes = strategies.filter(s => s.vote === "Caída").length;
-    const topVotes = Math.max(upVotes, downVotes);
-
-    let finalDir = "NEUTRAL";
-    if (upVotes > downVotes) finalDir = "ALZA";
-    else if (downVotes > upVotes) finalDir = "CAÍDA";
-
-    if (finalDir !== "NEUTRAL" && finalDir !== lastDirection) {
-      playAlertTone(finalDir);
-      lastDirection = finalDir;
+    if (engine.finalDir !== "NEUTRAL" && engine.finalDir !== lastDirection) {
+      playAlertTone(engine.finalDir);
+      lastDirection = engine.finalDir;
     }
 
-    document.getElementById("resSymbol").textContent = symbol;
-    document.getElementById("resPrice").textContent = formattedPrice;
+    const card = document.getElementById("signalCard");
+    const arrow = document.getElementById("heroArrow");
+    const dirTxt = document.getElementById("signalText");
+    const subTxt = document.getElementById("signalSub");
+
+    if (engine.finalDir === "ALZA") {
+      card.className = "hero-card up";
+      arrow.className = "hero-arrow up"; arrow.textContent = "↑";
+      dirTxt.textContent = "Alza"; subTxt.textContent = "señal al alza";
+    } else if (engine.finalDir === "CAÍDA") {
+      card.className = "hero-card down";
+      arrow.className = "hero-arrow down"; arrow.textContent = "↓";
+      dirTxt.textContent = "Caída"; subTxt.textContent = "señal a la baja";
+    } else {
+      card.className = "hero-card";
+      arrow.className = "hero-arrow neutral"; arrow.textContent = "—";
+      dirTxt.textContent = "Espera"; subTxt.textContent = "sin consenso suficiente";
+    }
+
     document.getElementById("resTime").textContent = interval;
-    document.getElementById("resConsensus").textContent = `${topVotes}/5`;
+    document.getElementById("resPrice").textContent = formattedPrice;
+    const topStrats = Math.max(engine.upStrats, engine.downStrats);
+    document.getElementById("resConsensus").textContent = `${topStrats}/5`;
+    document.getElementById("consensusSummary").textContent =
+      engine.finalDir === "ALZA" ? `${engine.upStrats} de 5 estrategias al alza` :
+      engine.finalDir === "CAÍDA" ? `${engine.downStrats} de 5 estrategias a la baja` :
+      `${topStrats} de 5 estrategias · sin señal dominante`;
 
-    const box = document.getElementById("signalBox");
-    const txt = document.getElementById("signalText");
-    box.className = "signal-box " + (finalDir === "ALZA" ? "up" : finalDir === "CAÍDA" ? "down" : "");
-    txt.className = "signal-dir " + (finalDir === "ALZA" ? "up-text" : finalDir === "CAÍDA" ? "down-text" : "");
-    txt.textContent = finalDir === "ALZA" ? "↑ ALZA" : finalDir === "CAÍDA" ? "↓ CAÍDA" : "⏸ ESPERA";
-
-    const strengthLabel = topVotes >= 4 ? "Alta" : topVotes === 3 ? "Media" : "Baja";
-    document.getElementById("signalSub").textContent = `Consenso ${topVotes}/5 (${strengthLabel})`;
-
-    document.getElementById("strategiesList").innerHTML = strategies.map(s => {
-      const cls = s.vote === "Alza" ? "up" : (s.vote === "Caída" ? "down" : "neutral");
-      return `<div class="strategy-row"><span>${s.name}</span><span class="pill ${cls}">${s.vote}</span></div>`;
+    document.getElementById("strategiesList").innerHTML = engine.strategies.map(s => {
+      const pct = Math.round((s.vote.count / s.total) * 100);
+      const cls = s.vote.dir === "Alza" ? "up" : (s.vote.dir === "Caída" ? "down" : "neutral");
+      const icon = s.vote.dir === "Alza" ? "Alza ↑" : (s.vote.dir === "Caída" ? "Caída ↓" : "sin señal");
+      return `
+        <div class="strat-item">
+          <div class="strat-row-top">
+            <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%</span></div>
+            <span class="pill ${cls}">${icon}</span>
+          </div>
+          <div class="strat-detail">${s.detail}</div>
+        </div>
+      `;
     }).join("");
 
+    document.getElementById("justificationText").textContent = engine.justification;
     startCountdown(interval);
 
     const candleKey = `${symbol}|${interval}|${lastCandle.datetime || ""}`;
-    const alreadyExists = historyData.some(item => item.candleKey === candleKey);
-
-    if (finalDir !== "NEUTRAL" && !alreadyExists) {
+    if (engine.finalDir !== "NEUTRAL" && !historyData.some(i => i.candleKey === candleKey)) {
       historyData.unshift({
         id: Date.now(),
         candleKey,
         symbol,
         interval,
-        dir: finalDir,
+        dir: engine.finalDir,
         price: formattedPrice,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         status: "pending"
@@ -415,10 +500,8 @@ async function runAnalysis() {
   } catch (err) {
     document.getElementById("signalSub").textContent = err.message;
   } finally {
-    if (!document.getElementById("autoToggle").checked) {
-      btn.disabled = false;
-    }
-    btn.textContent = "▶ Analizar";
+    if (!document.getElementById("autoToggle").checked) btn.disabled = false;
+    btn.textContent = "▶";
   }
 }
 
@@ -443,14 +526,13 @@ function renderAssetsGrid(filterMode) {
     const open = isAssetOpen(item);
     if (filterMode === "open" && !open) return;
     if (filterMode === "otc" && open) return;
-
     const btn = document.createElement("button");
     btn.className = "asset-card-btn";
     btn.innerHTML = `
       <span class="asset-sym">${item.symbol}</span>
       <span class="muted-small">${item.name}</span>
       <div class="asset-meta">
-        <span class="${open ? "up-text" : "down-text"}">${open ? "● Abierto" : "● OTC"}</span>
+        <span class="${open ? "up-text" : "down-text"}">${open ? "● Abierta" : "● OTC"}</span>
         <span class="muted-small">${item.region.split("/")[0]}</span>
       </div>
     `;
@@ -482,24 +564,24 @@ function renderHistory() {
   document.getElementById("winCount").textContent = wins;
   document.getElementById("lossCount").textContent = losses;
   document.getElementById("winRate").textContent = total ? Math.round((wins / total) * 100) + "%" : "0%";
-
   const container = document.getElementById("historyList");
   if (!historyData.length) {
     container.innerHTML = `<p class="empty-msg">Aún no hay señales registradas.</p>`;
     return;
   }
-
   container.innerHTML = historyData.map(item => `
-    <div class="strategy-row">
-      <div>
-        <strong>${item.symbol}</strong> (${item.interval}) <span class="muted-small">${item.time || ""}</span><br/>
-        <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.78rem; font-weight:700;">${item.dir} @ ${item.price}</span>
-      </div>
-      <div>
-        ${item.status === "pending" ? `
-          <button class="pill up" style="border:none; cursor:pointer;" onclick="markTrade(${item.id}, 'win')">✔</button>
-          <button class="pill down" style="border:none; cursor:pointer;" onclick="markTrade(${item.id}, 'loss')">✖</button>
-        ` : `<span class="pill ${item.status === "win" ? "up" : "down"}">${item.status === "win" ? "GANADA" : "PERDIDA"}</span>`}
+    <div class="strat-item">
+      <div class="strat-row-top">
+        <div>
+          <strong>${item.symbol}</strong> (${item.interval}) <span class="muted-small">${item.time || ""}</span><br/>
+          <span class="${item.dir === "ALZA" ? "up-text" : "down-text"}" style="font-size:0.76rem;font-weight:800;">${item.dir} @ ${item.price}</span>
+        </div>
+        <div>
+          ${item.status === "pending" ? `
+            <button class="pill up" style="border:none;cursor:pointer;" onclick="markTrade(${item.id}, 'win')">✔</button>
+            <button class="pill down" style="border:none;cursor:pointer;" onclick="markTrade(${item.id}, 'loss')">✖</button>
+          ` : `<span class="pill ${item.status === "win" ? "up" : "down"}">${item.status === "win" ? "GANADA" : "PERDIDA"}</span>`}
+        </div>
       </div>
     </div>
   `).join("");
