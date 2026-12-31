@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v3.6",
-  "short_name": "Signal IA v3.6",
-  "description": "Intervalo automático dinámico (1min: 10s, 5min: 30s, 15min: 60s), motor RSI original y destello en señal.",
+  "name": "Signal IA v3.7",
+  "short_name": "Signal IA v3.7",
+  "description": "Corrección de actualización de estrategias (bug TDZ trendDir), RSI en modo normal sin exigencia y Auto dinámico.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

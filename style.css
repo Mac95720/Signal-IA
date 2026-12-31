@@ -574,14 +574,6 @@ input:checked + .slider:before { transform: translateX(20px); }
 }
 
 
-}
-
-.rsi-force-alert.up {
-  background: rgba(16, 185, 129, 0.25);
-  border: 1px solid #10b981;
-  color: #6ee7b7;
-  animation: pulse-strong-up 1.1s infinite ease-in-out;
-}
 .rsi-force-alert.down {
   background: rgba(239, 68, 68, 0.25);
   border: 1px solid #ef4444;

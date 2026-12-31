@@ -1,4 +1,4 @@
-const CACHE_NAME = "signal-ia-v3.6-shell";
+const CACHE_NAME = "signal-ia-v3.7-shell";
 const ASSETS = [
   "./",
   "./index.html",

@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.6";
+const APP_VERSION = "v3.7";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -471,6 +471,10 @@ async function runAnalysis() {
     const engine = evaluateEngine(candles);
     const formattedPrice = formatPrice(symbol, engine.lastC);
 
+    const trendStrat = engine.strategies.find(s => s.name === "Tendencia");
+    const trendDir = trendStrat ? trendStrat.vote.dir : "sin señal";
+    const trendTag = trendDir === "Alza" ? "Tendencia ↑" : (trendDir === "Caída" ? "Tendencia ↓" : "Tendencia —");
+
     const syncKey = `${engine.finalDir}|${trendDir}`;
     if (engine.finalDir !== "NEUTRAL" && syncKey !== lastDirection) {
       playAlertTone(engine.finalDir);
@@ -485,9 +489,6 @@ async function runAnalysis() {
     const subTxt = document.getElementById("signalSub");
 
     const banner = document.getElementById("consensusBanner");
-    const trendStrat = engine.strategies.find(s => s.name === "Tendencia");
-    const trendDir = trendStrat ? trendStrat.vote.dir : "sin señal";
-    const trendTag = trendDir === "Alza" ? "Tendencia ↑" : (trendDir === "Caída" ? "Tendencia ↓" : "Tendencia —");
 
     if (engine.finalDir === "ALZA") {
       card.className = "hero-card up strong-up pulse-up";
