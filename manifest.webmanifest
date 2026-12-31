@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v3.2",
-  "short_name": "Signal IA v3.2",
-  "description": "Panel de análisis técnico (5 estrategias) con RSI 20-80 y reversión obligatoria en consenso.",
+  "name": "Signal IA v3.3",
+  "short_name": "Signal IA v3.3",
+  "description": "Panel de análisis para Opciones Digitales y Binarias con RSI 30-70 y alerta bombeante de fuerza.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

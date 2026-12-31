@@ -1,31 +1,21 @@
-const APP_VERSION = "v3.2";
+const APP_VERSION = "v3.3";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
-  { symbol: "USD/CLP", name: "Peso Chileno", type: "forex", region: "Chile / Latam" },
-  { symbol: "USD/MXN", name: "Peso Mexicano", type: "forex", region: "México / Latam" },
-  { symbol: "USD/BRL", name: "Real Brasileño", type: "forex", region: "Brasil / Latam" },
-  { symbol: "USD/COP", name: "Peso Colombiano", type: "forex", region: "Colombia / Latam" },
-  { symbol: "EUR/USD", name: "Euro / Dólar", type: "forex", region: "Europa / EE. UU." },
-  { symbol: "GBP/USD", name: "Libra / Dólar", type: "forex", region: "Reino Unido / EE. UU." },
-  { symbol: "AUD/USD", name: "Dólar Australiano", type: "forex", region: "Australia / EE. UU." },
-  { symbol: "USD/JPY", name: "Dólar / Yen", type: "forex", region: "EE. UU. / Japón" },
-  { symbol: "USD/CAD", name: "Dólar Canadiense", type: "forex", region: "EE. UU. / Canadá" },
-  { symbol: "USD/CHF", name: "Franco Suizo", type: "forex", region: "EE. UU. / Suiza" },
-  { symbol: "EUR/JPY", name: "Euro / Yen", type: "forex", region: "Europa / Japón" },
-  { symbol: "GBP/JPY", name: "Libra / Yen", type: "forex", region: "Reino Unido / Japón" },
-  { symbol: "EUR/GBP", name: "Euro / Libra", type: "forex", region: "Europa / R. Unido" },
-  { symbol: "NZD/USD", name: "Dólar Neozelandés", type: "forex", region: "N. Zelanda / EE. UU." },
-  { symbol: "AAPL", name: "Apple Inc.", type: "stock", region: "NASDAQ (EE. UU.)" },
-  { symbol: "TSLA", name: "Tesla Inc.", type: "stock", region: "NASDAQ (EE. UU.)" },
-  { symbol: "NVDA", name: "NVIDIA Corp.", type: "stock", region: "NASDAQ (EE. UU.)" },
-  { symbol: "AMZN", name: "Amazon.com", type: "stock", region: "NASDAQ (EE. UU.)" },
-  { symbol: "MSFT", name: "Microsoft Corp.", type: "stock", region: "NASDAQ (EE. UU.)" },
-  { symbol: "XAU/USD", name: "Oro Spot", type: "commodity", region: "Metales Global" },
-  { symbol: "BTC/USD", name: "Bitcoin", type: "crypto", region: "Cripto 24/7" },
-  { symbol: "ETH/USD", name: "Ethereum", type: "crypto", region: "Cripto 24/7" },
-  { symbol: "SOL/USD", name: "Solana", type: "crypto", region: "Cripto 24/7" },
-  { symbol: "XRP/USD", name: "Ripple", type: "crypto", region: "Cripto 24/7" }
+  { symbol: "EUR/USD", name: "Euro / Dólar", type: "forex", mode: "Digital", region: "Europa / EE. UU." },
+  { symbol: "GBP/USD", name: "Libra / Dólar", type: "forex", mode: "Digital", region: "Reino Unido / EE. UU." },
+  { symbol: "USD/JPY", name: "Dólar / Yen", type: "forex", mode: "Digital", region: "EE. UU. / Japón" },
+  { symbol: "EUR/JPY", name: "Euro / Yen", type: "forex", mode: "Digital", region: "Europa / Japón" },
+  { symbol: "GBP/JPY", name: "Libra / Yen", type: "forex", mode: "Digital", region: "Reino Unido / Japón" },
+  { symbol: "AUD/USD", name: "Dólar Australiano", type: "forex", mode: "Digital", region: "Australia / EE. UU." },
+  { symbol: "USD/CAD", name: "Dólar Canadiense", type: "forex", mode: "Digital", region: "EE. UU. / Canadá" },
+  { symbol: "EUR/GBP", name: "Euro / Libra", type: "forex", mode: "Digital", region: "Europa / R. Unido" },
+  { symbol: "USD/CHF", name: "Franco Suizo", type: "forex", mode: "Digital", region: "EE. UU. / Suiza" },
+  { symbol: "NZD/USD", name: "Dólar Neozelandés", type: "forex", mode: "Digital", region: "N. Zelanda / EE. UU." },
+  { symbol: "USD/CLP", name: "Peso Chileno", type: "forex", mode: "Binaria", region: "Chile / Latam" },
+  { symbol: "USD/MXN", name: "Peso Mexicano", type: "forex", mode: "Binaria", region: "México / Latam" },
+  { symbol: "USD/BRL", name: "Real Brasileño", type: "forex", mode: "Binaria", region: "Brasil / Latam" },
+  { symbol: "USD/COP", name: "Peso Colombiano", type: "forex", mode: "Binaria", region: "Colombia / Latam" }
 ];
 
 const MAX_HISTORY = 40;
@@ -160,13 +150,13 @@ function onConsensusChange() {
 function renderPlaceholderStrategies() {
   const defs = [
     ["Tendencia", "0/6", "EMA 5/9/21 · SMA 20 · Pendiente EMA 9 · Cruce"],
-    ["Reversión", "0/6", "RSI 7 (20/80) · RSI 14 · Estocástico · Bandas"],
+    ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
     ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
     ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
   ];
   document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => `
-    <div class="strat-item">
+    <div class="strat-item ${s.rsiForce === 'UP' ? 'rsi-force-up' : (s.rsiForce === 'DOWN' ? 'rsi-force-down' : '')}">
       <div class="strat-row-top">
         <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
         <span class="pill neutral">sin señal</span>
@@ -188,6 +178,7 @@ function onAssetOrIntervalChange() {
   document.getElementById("heroArrow").className = "hero-arrow neutral";
   document.getElementById("heroArrow").textContent = "—";
   document.getElementById("signalCard").className = "hero-card";
+  document.getElementById("rsiForceAlert").className = "rsi-force-alert hidden";
   renderPlaceholderStrategies();
 }
 
@@ -331,13 +322,20 @@ function evaluateEngine(candles) {
   const low14 = Math.min(...lows.slice(-14));
   const high14 = Math.max(...highs.slice(-14));
   const stoch = ((lastC - low14) / (high14 - low14 || 1)) * 100;
+  // RSI 30-70: si se mantiene >= 70 hay FUERZA ALCISTA; si <= 30 hay FUERZA BAJISTA
+  const prevRsi7 = calcRSI(closes.slice(0, -1), 7);
+  const rsiStrongUp = rsi7 >= 70;
+  const rsiStrongDown = rsi7 <= 30;
+  const rsiForce = rsiStrongUp ? "UP" : (rsiStrongDown ? "DOWN" : "NONE");
+  const rsiForceHolding = (rsiStrongUp && prevRsi7 >= 65) || (rsiStrongDown && prevRsi7 <= 35);
+
   const rVotes = [
-    rsi7 <= 20 ? 1 : (rsi7 >= 80 ? -1 : 0),
-    rsi14 <= 25 ? 1 : (rsi14 >= 75 ? -1 : 0),
-    stoch <= 20 ? 1 : (stoch >= 80 ? -1 : 0),
-    lastC < sma20 && rsi7 < 45 ? 1 : (lastC > sma20 && rsi7 > 55 ? -1 : 0),
-    (lastC - lastO) < 0 && rsi7 < 40 ? 1 : ((lastC - lastO) > 0 && rsi7 > 60 ? -1 : 0),
-    rsi7 < rsi14 ? 1 : -1
+    rsiStrongUp ? 1 : (rsiStrongDown ? -1 : 0),
+    rsi14 >= 65 ? 1 : (rsi14 <= 35 ? -1 : 0),
+    stoch >= 75 ? 1 : (stoch <= 25 ? -1 : 0),
+    lastC > sma20 && rsi7 > 50 ? 1 : (lastC < sma20 && rsi7 < 50 ? -1 : 0),
+    (lastC - lastO) > 0 && rsi7 >= 55 ? 1 : ((lastC - lastO) < 0 && rsi7 <= 45 ? -1 : 0),
+    rsi7 > rsi14 ? 1 : -1
   ];
   const rVote = voteFromScore(rVotes.filter(v => v > 0).length, rVotes.filter(v => v < 0).length, 6);
 
@@ -380,7 +378,7 @@ function evaluateEngine(candles) {
 
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
-    { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (20/80) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
+    { name: "Reversión", total: 6, vote: rVote, rsiForce, detail: rsiStrongUp ? `🔥 FUERZA ALZA (RSI7 ${rsi7.toFixed(1)} ≥ 70) · Probable continuación` : (rsiStrongDown ? `🔥 FUERZA CAÍDA (RSI7 ${rsi7.toFixed(1)} ≤ 30) · Probable continuación` : `RSI7 ${rsi7.toFixed(1)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}`) },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
     { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
@@ -403,9 +401,9 @@ function evaluateEngine(candles) {
         ? `SIN REV · META ${reqConsensus}/5`
         : `SIN CONSENSO · META ${reqConsensus}/5`));
 
-  const justification = `${consensusLabel}. Reversión=${revDir} · ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)} (20/80).`;
+  const justification = `${consensusLabel}. Reversión=${revDir} · ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)} (30/70)${rsiStrongUp ? ' · FUERZA ALZA' : (rsiStrongDown ? ' · FUERZA CAÍDA' : '')}.`;
 
-  return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC };
+  return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC, rsi7, rsiForce, rsiForceHolding };
 }
 
 // Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
@@ -498,6 +496,22 @@ async function runAnalysis() {
       banner.textContent = `◆ ${engine.consensusLabel}`;
     }
 
+    const forceEl = document.getElementById("rsiForceAlert");
+    if (engine.rsiForce === "UP") {
+      forceEl.className = "rsi-force-alert up";
+      forceEl.textContent = engine.rsiForceHolding
+        ? `⚡ FUERZA ALCISTA SOSTENIDA · RSI(7)=${engine.rsi7.toFixed(1)} (>70) · Probable Alza`
+        : `⚡ FUERZA ALCISTA · RSI(7)=${engine.rsi7.toFixed(1)} (>70)`;
+    } else if (engine.rsiForce === "DOWN") {
+      forceEl.className = "rsi-force-alert down";
+      forceEl.textContent = engine.rsiForceHolding
+        ? `⚡ FUERZA BAJISTA SOSTENIDA · RSI(7)=${engine.rsi7.toFixed(1)} (<30) · Probable Caída`
+        : `⚡ FUERZA BAJISTA · RSI(7)=${engine.rsi7.toFixed(1)} (<30)`;
+    } else {
+      forceEl.className = "rsi-force-alert hidden";
+      forceEl.textContent = "";
+    }
+
     document.getElementById("resTime").textContent = interval;
     document.getElementById("resPrice").textContent = formattedPrice;
     const topStrats = Math.max(engine.upStrats, engine.downStrats);
@@ -572,7 +586,7 @@ function renderAssetsGrid(filterMode) {
     const btn = document.createElement("button");
     btn.className = "asset-card-btn";
     btn.innerHTML = `
-      <span class="asset-sym">${item.symbol}</span>
+      <span class="asset-sym">${item.symbol} <span class="muted-small">· ${item.mode}</span></span>
       <span class="muted-small">${item.name}</span>
       <div class="asset-meta">
         <span class="${open ? "up-text" : "down-text"}">${open ? "● Abierta" : "● OTC"}</span>

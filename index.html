@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v3.2 - Panel de Análisis</title>
+  <title>Signal IA v3.3 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v3.2</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v3.3</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -47,6 +47,8 @@
         </div>
       </div>
 
+
+      <div id="rsiForceAlert" class="rsi-force-alert hidden"></div>
       <div class="window-bar">
         <span id="windowStatusText">Vela activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
         <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
@@ -56,37 +58,23 @@
     <div class="section-card controls-card">
       <div class="controls-bar">
         <select id="symbolSelect" onchange="onAssetOrIntervalChange()">
-          <optgroup label="Latinoamérica (Forex)">
-            <option value="USD/CLP">USD/CLP (Peso Chileno)</option>
-            <option value="USD/MXN">USD/MXN (Peso Mexicano)</option>
-            <option value="USD/BRL">USD/BRL (Real Brasileño)</option>
-            <option value="USD/COP">USD/COP (Peso Colombiano)</option>
+          <optgroup label="Opciones Digitales (Prioridad)">
+            <option value="EUR/USD" selected>EUR/USD (Digital)</option>
+            <option value="GBP/USD">GBP/USD (Digital)</option>
+            <option value="USD/JPY">USD/JPY (Digital)</option>
+            <option value="EUR/JPY">EUR/JPY (Digital)</option>
+            <option value="GBP/JPY">GBP/JPY (Digital)</option>
+            <option value="AUD/USD">AUD/USD (Digital)</option>
+            <option value="USD/CAD">USD/CAD (Digital)</option>
+            <option value="EUR/GBP">EUR/GBP (Digital)</option>
+            <option value="USD/CHF">USD/CHF (Digital)</option>
+            <option value="NZD/USD">NZD/USD (Digital)</option>
           </optgroup>
-          <optgroup label="Forex Principales y Cruzados">
-            <option value="EUR/USD" selected>EUR/USD</option>
-            <option value="GBP/USD">GBP/USD</option>
-            <option value="AUD/USD">AUD/USD</option>
-            <option value="USD/JPY">USD/JPY</option>
-            <option value="USD/CAD">USD/CAD</option>
-            <option value="USD/CHF">USD/CHF</option>
-            <option value="EUR/JPY">EUR/JPY</option>
-            <option value="GBP/JPY">GBP/JPY</option>
-            <option value="EUR/GBP">EUR/GBP</option>
-            <option value="NZD/USD">NZD/USD</option>
-          </optgroup>
-          <optgroup label="Acciones EE. UU.">
-            <option value="AAPL">AAPL (Apple)</option>
-            <option value="TSLA">TSLA (Tesla)</option>
-            <option value="NVDA">NVDA (NVIDIA)</option>
-            <option value="AMZN">AMZN</option>
-            <option value="MSFT">MSFT</option>
-          </optgroup>
-          <optgroup label="Materias Primas y Cripto">
-            <option value="XAU/USD">XAU/USD (Oro)</option>
-            <option value="BTC/USD">BTC/USD (Bitcoin)</option>
-            <option value="ETH/USD">ETH/USD (Ethereum)</option>
-            <option value="SOL/USD">SOL/USD (Solana)</option>
-            <option value="XRP/USD">XRP/USD (Ripple)</option>
+          <optgroup label="Opciones Binarias (Forex Latam)">
+            <option value="USD/CLP">USD/CLP (Binaria)</option>
+            <option value="USD/MXN">USD/MXN (Binaria)</option>
+            <option value="USD/BRL">USD/BRL (Binaria)</option>
+            <option value="USD/COP">USD/COP (Binaria)</option>
           </optgroup>
         </select>
 
@@ -135,7 +123,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v3.2: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v3.3: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -172,9 +160,9 @@
   </div>
 
   <div id="tab-activos" class="section-card hidden">
-    <h3 class="card-title">Catálogo de Activos y Estado de Bolsa</h3>
+    <h3 class="card-title">Opciones Digitales y Binarias (Sin Margen)</h3>
     <div class="filter-row">
-      <button class="filter-chip active" onclick="filterAssets('all', this)">Todos (24)</button>
+      <button class="filter-chip active" onclick="filterAssets('all', this)">Todos (14)</button>
       <button class="filter-chip" onclick="filterAssets('open', this)">Banca Abierta</button>
       <button class="filter-chip" onclick="filterAssets('otc', this)">OTC / Cerrado</button>
     </div>
@@ -199,7 +187,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v3.2 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v3.3 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

@@ -1,5 +1,6 @@
-# Signal IA v3.2 (PWA)
+# Signal IA v3.3 (PWA)
 
-- RSI ajustado a bandas **20/80** (RSI 7 en 20/80, RSI 14 en 25/75, Estocástico en 20/80).
-- **Reversión obligatoria** dentro del consenso: si no hay señal de Reversión en la misma dirección, queda en **Espera** (`SIN REV`).
-- Íconos `icon-192.png` e `icon-512.png` con **SIGNAL IA** y **v3.2**.
+- RSI vuelto a **30/70** con **alerta bombeante (pulsing glow)** cuando `RSI(7) ≥ 70` (Fuerza Alcista) o `RSI(7) ≤ 30` (Fuerza Bajista).
+- En la estrategia **Reversión**, cuando hay fuerza extrema se alinea a continuación (`Alza` sobre 70, `Caída` bajo 30).
+- Catálogo filtrado solo a **Opciones Digitales** (10 pares Forex principales) y **Opciones Binarias** (4 pares Latam). Se eliminaron acciones, cripto y oro.
+- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.3**.
