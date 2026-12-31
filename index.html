@@ -11,7 +11,10 @@
 
   <header>
     <div class="logo">SIGNAL <span class="badge">IA</span></div>
-    <button class="btn-icon" onclick="toggleConfig()">⚙️ API Key</button>
+    <div class="header-actions">
+      <button id="soundToggleBtn" class="btn-icon" onclick="toggleSound()" title="Sonido de alerta">🔔</button>
+      <button class="btn-icon" onclick="toggleConfig()">⚙️ API Key</button>
+    </div>
   </header>
 
   <div id="configPanel" class="card hidden">
@@ -32,24 +35,24 @@
   <!-- PESTAÑA 1: ANÁLISIS -->
   <div id="tab-analisis">
     <div class="card">
+      <div class="market-status-bar">
+        <span id="currentMarketBadge" class="market-pill open">MERCADO ABIERTO</span>
+        <span id="currentMarketRegion" class="region-tag">Global / Forex</span>
+      </div>
+
       <div class="controls">
-        <select id="symbolSelect">
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="AUD/USD">AUD/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-          <option value="USD/CAD">USD/CAD</option>
-          <option value="CAD/CHF">CAD/CHF</option>
-          <option value="EUR/JPY">EUR/JPY</option>
-          <option value="BTC/USD">BTC/USD</option>
-        </select>
-        <select id="intervalSelect">
+        <select id="symbolSelect" onchange="handleAssetOrIntervalChange()"></select>
+        <select id="intervalSelect" onchange="handleAssetOrIntervalChange()">
           <option value="1min">1 min</option>
           <option value="5min">5 min</option>
           <option value="15min">15 min</option>
         </select>
       </div>
-      <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">Iniciar análisis</button>
+
+      <div class="action-buttons">
+        <button id="analyzeBtn" class="btn-primary" onclick="runAnalysis()">Iniciar análisis</button>
+        <button id="autoAnalyzeBtn" class="btn-secondary" onclick="toggleAutoAnalysis()">⚡ Auto: OFF</button>
+      </div>
     </div>
 
     <div id="resultCard" class="card hidden">
@@ -69,8 +72,11 @@
         </div>
       </div>
 
-      <div id="timerBanner" class="timer-banner">
-        Ventana de entrada abierta: <strong id="countdownText">60s</strong>
+      <!-- CONTADOR REGRESIVO GRANDE Y VISIBLE -->
+      <div id="timerBox" class="timer-box">
+        <span class="timer-label">VENTANA DE ENTRADA</span>
+        <div id="countdownBig" class="countdown-big">45s</div>
+        <div id="timerStatusText" class="timer-status">Operación habilitada</div>
       </div>
 
       <div class="meta-grid">
@@ -86,9 +92,21 @@
 
   <!-- PESTAÑA 2: ACTIVOS -->
   <div id="tab-activos" class="card hidden">
-    <h3 class="panel-title">Pares disponibles (Twelve Data)</h3>
-    <p class="hint">Toca un par para analizarlo al instante:</p>
-    <div id="quickAssets" class="assets-grid"></div>
+    <div class="assets-header">
+      <div>
+        <h3 class="panel-title">Lista de Activos y Horarios</h3>
+        <p class="hint">Estado calculado en tiempo real según horario bursátil por país.</p>
+      </div>
+      <button class="btn-icon" onclick="renderAssetsTab()">🔄 Actualizar</button>
+    </div>
+
+    <div class="filter-pills">
+      <button class="f-pill active" onclick="filterAssets('ALL', this)">Todos</button>
+      <button class="f-pill" onclick="filterAssets('OPEN', this)">🟢 Abiertos</button>
+      <button class="f-pill" onclick="filterAssets('OTC', this)">🟠 Cerrado / OTC</button>
+    </div>
+
+    <div id="assetsDirectory" class="assets-directory"></div>
   </div>
 
   <!-- PESTAÑA 3: HISTORIAL -->
@@ -102,6 +120,12 @@
       <p class="empty-msg">Aún no hay señales registradas.</p>
     </div>
   </div>
+
+  <footer class="app-footer">
+    <div>Signal IA · <strong>v2.1</strong></div>
+    <div>Diseñador: <strong>Marco Carvacho</strong></div>
+    <div>Actualizado: 30 de diciembre de 2026</div>
+  </footer>
 
   <script src="app.js"></script>
 </body>

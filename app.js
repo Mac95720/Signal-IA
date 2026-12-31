@@ -1,6 +1,124 @@
-const ASSETS = ["EUR/USD", "AUD/USD", "GBP/USD", "USD/JPY", "USD/CAD", "CAD/CHF", "EUR/JPY", "BTC/USD"];
+// Catálogo ampliado de activos con región/bolsa para evaluar horario abierto vs OTC
+const ASSETS_CATALOG = [
+  // Divisas Latinoamérica
+  { symbol: "USD/CLP", name: "Dólar / Peso Chileno", category: "LatAm Forex", market: "CL", hours: "Bolsa Santiago (09:00 - 14:00 CLT)" },
+  { symbol: "USD/MXN", name: "Dólar / Peso Mexicano", category: "LatAm Forex", market: "MX", hours: "BMV México (08:30 - 15:00 CST)" },
+  { symbol: "USD/BRL", name: "Dólar / Real Brasileño", category: "LatAm Forex", market: "BR", hours: "B3 Brasil (09:00 - 17:00 BRT)" },
+  { symbol: "USD/COP", name: "Dólar / Peso Colombiano", category: "LatAm Forex", market: "CO", hours: "BVC Colombia (08:00 - 13:00 COT)" },
+
+  // Forex Majors & Crosses
+  { symbol: "EUR/USD", name: "Euro / Dólar EEUU", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión NY/Londres)" },
+  { symbol: "GBP/USD", name: "Libra / Dólar EEUU", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Londres)" },
+  { symbol: "USD/JPY", name: "Dólar / Yen Japonés", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Tokio/NY)" },
+  { symbol: "AUD/USD", name: "Dólar Australiano / USD", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Sídney/NY)" },
+  { symbol: "USD/CAD", name: "Dólar EEUU / Canadiense", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión NY)" },
+  { symbol: "USD/CHF", name: "Dólar EEUU / Franco Suizo", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Europa)" },
+  { symbol: "NZD/USD", name: "Dólar Neozelandés / USD", category: "Forex Major", market: "FOREX", hours: "Lun a Vie 24h (Sesión Oceanía)" },
+  { symbol: "EUR/JPY", name: "Euro / Yen Japonés", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
+  { symbol: "GBP/JPY", name: "Libra / Yen Japonés", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
+  { symbol: "EUR/GBP", name: "Euro / Libra Esterlina", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
+  { symbol: "CAD/CHF", name: "Dólar Canadiense / Franco", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
+  { symbol: "AUD/CAD", name: "Dólar Australiano / CAD", category: "Forex Cross", market: "FOREX", hours: "Lun a Vie 24h" },
+
+  // Acciones EEUU (NYSE / NASDAQ)
+  { symbol: "AAPL", name: "Apple Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
+  { symbol: "TSLA", name: "Tesla Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
+  { symbol: "NVDA", name: "NVIDIA Corp.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
+  { symbol: "AMZN", name: "Amazon.com Inc.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
+  { symbol: "MSFT", name: "Microsoft Corp.", category: "Acciones EEUU", market: "US", hours: "NYSE/NASDAQ (09:30 - 16:00 EST)" },
+
+  // Materias Primas y Cripto
+  { symbol: "XAU/USD", name: "Oro Spot / Dólar", category: "Metales", market: "FOREX", hours: "Lun a Vie (Cierre diario 17:00 EST)" },
+  { symbol: "BTC/USD", name: "Bitcoin / Dólar", category: "Cripto 24/7", market: "CRYPTO", hours: "Abierto 24/7 (Sin cierre)" },
+  { symbol: "ETH/USD", name: "Ethereum / Dólar", category: "Cripto 24/7", market: "CRYPTO", hours: "Abierto 24/7 (Sin cierre)" }
+];
+
+const AUTO_REFRESH_MS = 15000; // Intervalo automático de 15 segundos
+
 let historyData = JSON.parse(localStorage.getItem("signal_history") || "[]");
 let countdownTimer = null;
+let autoAnalyzeInterval = null;
+let isAutoMode = false;
+let soundEnabled = true;
+let lastPrediction = null;
+let currentAssetFilter = "ALL";
+
+function getMarketStatus(asset) {
+  if (asset.market === "CRYPTO") {
+    return { isOpen: true, label: "ABIERTO 24/7", detail: asset.hours };
+  }
+
+  const now = new Date();
+  const utcDay = now.getUTCDay();
+  const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60;
+
+  if (utcDay === 6 || (utcDay === 0 && utcHour < 22) || (utcDay === 5 && utcHour >= 22)) {
+    return { isOpen: false, label: "CERRADO (OTC)", detail: "Fin de semana · " + asset.hours };
+  }
+
+  if (asset.market === "FOREX") {
+    return { isOpen: true, label: "MERCADO ABIERTO", detail: asset.hours };
+  }
+
+  if (asset.market === "US") {
+    const open = utcHour >= 14.5 && utcHour < 21;
+    return { isOpen: open, label: open ? "BOLSA ABIERTA" : "CERRADO (OTC)", detail: asset.hours };
+  }
+  if (asset.market === "CL") {
+    const open = utcHour >= 12 && utcHour < 17;
+    return { isOpen: open, label: open ? "BANCA ABIERTA" : "CERRADO (OTC)", detail: asset.hours };
+  }
+  if (asset.market === "MX") {
+    const open = utcHour >= 14.5 && utcHour < 21;
+    return { isOpen: open, label: open ? "BANCA ABIERTA" : "CERRADO (OTC)", detail: asset.hours };
+  }
+  if (asset.market === "BR") {
+    const open = utcHour >= 12 && utcHour < 20;
+    return { isOpen: open, label: open ? "BANCA ABIERTA" : "CERRADO (OTC)", detail: asset.hours };
+  }
+  if (asset.market === "CO") {
+    const open = utcHour >= 13 && utcHour < 18;
+    return { isOpen: open, label: open ? "BANCA ABIERTA" : "CERRADO (OTC)", detail: asset.hours };
+  }
+
+  return { isOpen: true, label: "MERCADO ABIERTO", detail: asset.hours };
+}
+
+function playPredictionAlert(direction) {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    if (direction === "ALZA") {
+      osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.14);
+    } else {
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(392.00, ctx.currentTime + 0.14);
+    }
+
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch (e) {
+    console.warn("Audio bloqueado hasta interacción:", e);
+  }
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById("soundToggleBtn");
+  btn.textContent = soundEnabled ? "🔔" : "🔕";
+  if (soundEnabled) playPredictionAlert("ALZA");
+}
 
 window.onload = () => {
   const savedKey = localStorage.getItem("td_api_key");
@@ -10,20 +128,91 @@ window.onload = () => {
     document.getElementById("configPanel").classList.remove("hidden");
   }
 
-  const qa = document.getElementById("quickAssets");
-  ASSETS.forEach(sym => {
-    const b = document.createElement("button");
-    b.className = "btn-icon";
-    b.textContent = sym;
-    b.onclick = () => {
-      document.getElementById("symbolSelect").value = sym;
-      switchTab("analisis", document.querySelectorAll(".tab")[0]);
-      runAnalysis();
-    };
-    qa.appendChild(b);
-  });
+  populateSymbolSelect();
+  updateSelectedMarketBadge();
+  renderAssetsTab();
   renderHistory();
 };
+
+function populateSymbolSelect() {
+  const sel = document.getElementById("symbolSelect");
+  const groups = {};
+  ASSETS_CATALOG.forEach(item => {
+    if (!groups[item.category]) groups[item.category] = [];
+    groups[item.category].push(item);
+  });
+
+  sel.innerHTML = Object.keys(groups).map(cat => `
+    <optgroup label="${cat}">
+      ${groups[cat].map(a => {
+        const st = getMarketStatus(a);
+        const tag = st.isOpen ? "🟢" : "🟠 OTC";
+        return `<option value="${a.symbol}">${a.symbol} (${tag})</option>`;
+      }).join("")}
+    </optgroup>
+  `).join("");
+  sel.value = "EUR/USD";
+}
+
+function updateSelectedMarketBadge() {
+  const sym = document.getElementById("symbolSelect").value;
+  const asset = ASSETS_CATALOG.find(a => a.symbol === sym) || ASSETS_CATALOG[0];
+  const st = getMarketStatus(asset);
+  const badge = document.getElementById("currentMarketBadge");
+  const region = document.getElementById("currentMarketRegion");
+
+  badge.textContent = st.label;
+  badge.className = "market-pill " + (st.isOpen ? "open" : "otc");
+  region.textContent = asset.category;
+}
+
+function handleAssetOrIntervalChange() {
+  updateSelectedMarketBadge();
+
+  if (countdownTimer) clearInterval(countdownTimer);
+  lastPrediction = null;
+
+  document.getElementById("strategiesList").innerHTML = "";
+  document.getElementById("signalText").textContent = "--";
+  document.getElementById("signalSub").textContent = "Reiniciando análisis...";
+  document.getElementById("resConsensus").textContent = "0/5";
+  document.getElementById("resultCard").classList.add("hidden");
+
+  if (isAutoMode) {
+    clearInterval(autoAnalyzeInterval);
+    startAutoLoop();
+  }
+
+  runAnalysis();
+}
+
+function toggleAutoAnalysis() {
+  const autoBtn = document.getElementById("autoAnalyzeBtn");
+  const manualBtn = document.getElementById("analyzeBtn");
+
+  isAutoMode = !isAutoMode;
+
+  if (isAutoMode) {
+    manualBtn.disabled = true;
+    autoBtn.textContent = "⚡ Auto: ON (15s)";
+    autoBtn.classList.add("auto-active");
+    runAnalysis();
+    startAutoLoop();
+  } else {
+    clearInterval(autoAnalyzeInterval);
+    autoAnalyzeInterval = null;
+    manualBtn.disabled = false;
+    autoBtn.textContent = "⚡ Auto: OFF";
+    autoBtn.classList.remove("auto-active");
+  }
+}
+
+function startAutoLoop() {
+  if (autoAnalyzeInterval) clearInterval(autoAnalyzeInterval);
+  autoAnalyzeInterval = setInterval(() => {
+    if (isAutoMode) runAnalysis();
+  }, AUTO_REFRESH_MS);
+}
 
 function toggleConfig() {
   document.getElementById("configPanel").classList.toggle("hidden");
@@ -43,6 +232,43 @@ function switchTab(tabName, el) {
   ["analisis", "activos", "historial"].forEach(id => {
     document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
   });
+  if (tabName === "activos") renderAssetsTab();
+}
+
+function filterAssets(filterType, btnEl) {
+  currentAssetFilter = filterType;
+  document.querySelectorAll(".f-pill").forEach(b => b.classList.remove("active"));
+  btnEl.classList.add("active");
+  renderAssetsTab();
+}
+
+function renderAssetsTab() {
+  const container = document.getElementById("assetsDirectory");
+  const filtered = ASSETS_CATALOG.filter(asset => {
+    const st = getMarketStatus(asset);
+    if (currentAssetFilter === "OPEN") return st.isOpen;
+    if (currentAssetFilter === "OTC") return !st.isOpen;
+    return true;
+  });
+
+  container.innerHTML = filtered.map(asset => {
+    const st = getMarketStatus(asset);
+    return `
+      <div class="asset-card" onclick="selectAssetFromDirectory('${asset.symbol}')">
+        <div>
+          <div class="asset-name">${asset.symbol} · <span style="font-weight:500; color:var(--muted); font-size:0.8rem;">${asset.name}</span></div>
+          <div class="asset-desc">${st.detail}</div>
+        </div>
+        <span class="market-pill ${st.isOpen ? 'open' : 'otc'}">${st.label}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function selectAssetFromDirectory(symbol) {
+  document.getElementById("symbolSelect").value = symbol;
+  switchTab("analisis", document.querySelectorAll(".tab")[0]);
+  handleAssetOrIntervalChange();
 }
 
 function calcEMA(prices, period) {
@@ -70,17 +296,28 @@ function calcRSI(prices, period = 7) {
 function startCountdown(seconds) {
   if (countdownTimer) clearInterval(countdownTimer);
   let left = seconds;
-  const banner = document.getElementById("timerBanner");
-  banner.innerHTML = `Ventana de entrada abierta: <strong id="countdownText">${left}s</strong>`;
+
+  const box = document.getElementById("timerBox");
+  const bigEl = document.getElementById("countdownBig");
+  const statusEl = document.getElementById("timerStatusText");
+
+  box.className = "timer-box";
+  bigEl.textContent = left + "s";
+  statusEl.textContent = "Ventana de entrada abierta";
 
   countdownTimer = setInterval(() => {
     left--;
-    const el = document.getElementById("countdownText");
-    if (left > 0 && el) {
-      el.textContent = left + "s";
+    if (left > 0) {
+      bigEl.textContent = left + "s";
+      if (left <= 10) {
+        box.className = "timer-box warning";
+        statusEl.textContent = "¡Últimos segundos para entrar!";
+      }
     } else {
       clearInterval(countdownTimer);
-      banner.textContent = "La ventana de entrada se cerró";
+      box.className = "timer-box closed";
+      bigEl.textContent = "CERRADA";
+      statusEl.textContent = "La ventana de entrada se cerró";
     }
   }, 1000);
 }
@@ -88,6 +325,7 @@ function startCountdown(seconds) {
 async function runAnalysis() {
   const apiKey = localStorage.getItem("td_api_key");
   if (!apiKey) {
+    if (isAutoMode) toggleAutoAnalysis();
     toggleConfig();
     return alert("Primero guarda tu API Key de Twelve Data.");
   }
@@ -95,8 +333,11 @@ async function runAnalysis() {
   const symbol = document.getElementById("symbolSelect").value;
   const interval = document.getElementById("intervalSelect").value;
   const btn = document.getElementById("analyzeBtn");
-  btn.disabled = true;
-  btn.textContent = "Analizando mercado...";
+
+  if (!isAutoMode) {
+    btn.disabled = true;
+    btn.textContent = "Analizando...";
+  }
 
   try {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=30&apikey=${encodeURIComponent(apiKey)}`;
@@ -151,6 +392,11 @@ async function runAnalysis() {
     if (upVotes > downVotes) finalDir = "ALZA";
     else if (downVotes > upVotes) finalDir = "CAÍDA";
 
+    if (finalDir !== "NEUTRAL" && finalDir !== lastPrediction) {
+      playPredictionAlert(finalDir);
+    }
+    lastPrediction = finalDir;
+
     document.getElementById("resultCard").classList.remove("hidden");
     document.getElementById("resSymbol").textContent = symbol;
     document.getElementById("resPrice").textContent = lastClose;
@@ -185,10 +431,13 @@ async function runAnalysis() {
       renderHistory();
     }
   } catch (err) {
-    alert("Error: " + err.message);
+    if (!isAutoMode) alert("Error: " + err.message);
+    else console.error("Error en auto-análisis:", err.message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Iniciar análisis";
+    if (!isAutoMode) {
+      btn.disabled = false;
+      btn.textContent = "Iniciar análisis";
+    }
   }
 }
 
