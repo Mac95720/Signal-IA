@@ -1,4 +1,4 @@
-const APP_VERSION = "v2.9.1";
+const APP_VERSION = "v3.0";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en Android."); });
 const CATALOG = [
@@ -145,7 +145,9 @@ function renderPlaceholderStrategies() {
     ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
     ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
-    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
+    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"],
+    ["Patrones de Velas", "0/5", "Envolvente · Martillo/Estrella · Mechas · Rechazo"],
+    ["Volatilidad y Filtro", "0/4", "ATR/Rango medio · Evitar Doji · Confluencia RSI"]
   ];
   document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => `
     <div class="strat-item">
@@ -246,9 +248,9 @@ function startCountdown(intervalStr) {
     const s = remaining % 60;
     const formatted = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     if (remaining <= 12) {
-      statusTxt.innerHTML = `Ventana por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
+      statusTxt.innerHTML = `Vela por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
     } else {
-      statusTxt.innerHTML = `Ventana activa · Cierre en <strong id="countdownDisplay">${formatted}</strong>`;
+      statusTxt.innerHTML = `Vela activa · Cierre en <strong id="countdownDisplay">${formatted}</strong>`;
     }
   };
   updateTick();
@@ -360,23 +362,69 @@ function evaluateEngine(candles) {
   const eUp = eChecks.filter(Boolean).length;
   const eVote = voteFromScore(eUp, eChecks.length - eUp, 5);
 
+  // 6. Patrones de Velas (5 checks)
+  const prevC = closes[closes.length - 2];
+  const prevO = opens[opens.length - 2];
+  const body = Math.abs(lastC - lastO);
+  const prevBody = Math.abs(prevC - prevO);
+  const range = Math.max(highs[highs.length - 1] - lows[lows.length - 1], 1e-9);
+  const upperWick = highs[highs.length - 1] - Math.max(lastO, lastC);
+  const lowerWick = Math.min(lastO, lastC) - lows[lows.length - 1];
+  const bullishEngulf = lastC > lastO && prevC < prevO && lastC >= prevO && lastO <= prevC;
+  const bearishEngulf = lastC < lastO && prevC > prevO && lastO >= prevC && lastC <= prevO;
+  const hammer = lowerWick > body * 2 && upperWick < body * 0.6;
+  const shootingStar = upperWick > body * 2 && lowerWick < body * 0.6;
+  const pVotes = [
+    bullishEngulf ? 1 : (bearishEngulf ? -1 : 0),
+    hammer ? 1 : (shootingStar ? -1 : 0),
+    lowerWick > upperWick * 1.4 ? 1 : (upperWick > lowerWick * 1.4 ? -1 : 0),
+    body > range * 0.55 ? (lastC > lastO ? 1 : -1) : 0,
+    lastC > prevHigh ? 1 : (lastC < prevLow ? -1 : 0)
+  ];
+  const pVote = voteFromScore(pVotes.filter(v => v > 0).length, pVotes.filter(v => v < 0).length, 5);
+
+  // 7. Volatilidad y Filtro Anti-Ruido (4 checks)
+  const ranges14 = [];
+  for (let i = Math.max(1, highs.length - 14); i < highs.length; i++) {
+    ranges14.push(highs[i] - lows[i]);
+  }
+  const atr14 = ranges14.reduce((a, b) => a + b, 0) / (ranges14.length || 1);
+  const isDoji = body <= range * 0.15;
+  const fVotes = [
+    !isDoji ? (lastC > lastO ? 1 : -1) : 0,
+    range >= atr14 * 0.75 ? (lastC > lastO ? 1 : -1) : 0,
+    rsi7 > 22 && rsi7 < 78 ? (rsi7 < 50 ? 1 : -1) : 0,
+    ema5 > ema9 && lastC > ema9 ? 1 : (ema5 < ema9 && lastC < ema9 ? -1 : 0)
+  ];
+  const fVote = voteFromScore(fVotes.filter(v => v > 0).length, fVotes.filter(v => v < 0).length, 4);
+
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
     { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
-    { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
+    { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` },
+    { name: "Patrones de Velas", total: 5, vote: pVote, detail: bullishEngulf ? "Envolvente alcista" : (bearishEngulf ? "Envolvente bajista" : (hammer ? "Martillo" : (shootingStar ? "Estrella fugaz" : `Mechas · Cuerpo ${(body/range*100).toFixed(0)}%`))) },
+    { name: "Volatilidad y Filtro", total: 4, vote: fVote, detail: isDoji ? "Doji (evitar entrada)" : `Rango ${(range/(atr14||1)).toFixed(2)}x ATR · RSI filtro` }
   ];
 
   const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
   const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
+  const spread = Math.abs(upStrats - downStrats);
   let finalDir = "NEUTRAL";
-  if (upStrats > downStrats && upStrats >= 3) finalDir = "ALZA";
-  else if (downStrats > upStrats && downStrats >= 3) finalDir = "CAÍDA";
+  // Filtro de mayor precisión: requiere >= 4/7 y ventaja mínima de 2 estrategias (sin Doji extremo)
+  if (!isDoji && upStrats >= 4 && spread >= 2) finalDir = "ALZA";
+  else if (!isDoji && downStrats >= 4 && spread >= 2) finalDir = "CAÍDA";
 
-  const justification = `${upStrats} a favor de Alza, ${downStrats} a favor de Caída y ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal. RSI(7)=${rsi7.toFixed(1)}, posición de canal=${(pos * 100).toFixed(0)}%.`;
+  const consensusLabel = finalDir === "ALZA"
+    ? `CONSENSO FUERTE · ${upStrats}/7 ALZA`
+    : (finalDir === "CAÍDA"
+      ? `CONSENSO FUERTE · ${downStrats}/7 CAÍDA`
+      : `SIN CONSENSO · ${Math.max(upStrats, downStrats)}/7`);
 
-  return { strategies, upStrats, downStrats, finalDir, justification, lastC };
+  const justification = `${consensusLabel}. ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)} · ${isDoji ? "Vela Doji filtrada" : "Filtro ATR OK"}.`;
+
+  return { strategies, upStrats, downStrats, finalDir, consensusLabel, justification, lastC };
 }
 
 // Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
@@ -448,28 +496,31 @@ async function runAnalysis() {
     const dirTxt = document.getElementById("signalText");
     const subTxt = document.getElementById("signalSub");
 
+    const banner = document.getElementById("consensusBanner");
     if (engine.finalDir === "ALZA") {
-      card.className = "hero-card up";
+      card.className = "hero-card up strong-up";
       arrow.className = "hero-arrow up"; arrow.textContent = "↑";
-      dirTxt.textContent = "Alza"; subTxt.textContent = "señal al alza";
+      dirTxt.textContent = "Alza"; subTxt.textContent = `Consenso fuerte (${engine.upStrats}/7)`;
+      banner.className = "consensus-banner up";
+      banner.textContent = `▲ ${engine.consensusLabel}`;
     } else if (engine.finalDir === "CAÍDA") {
-      card.className = "hero-card down";
+      card.className = "hero-card down strong-down";
       arrow.className = "hero-arrow down"; arrow.textContent = "↓";
-      dirTxt.textContent = "Caída"; subTxt.textContent = "señal a la baja";
+      dirTxt.textContent = "Caída"; subTxt.textContent = `Consenso fuerte (${engine.downStrats}/7)`;
+      banner.className = "consensus-banner down";
+      banner.textContent = `▼ ${engine.consensusLabel}`;
     } else {
       card.className = "hero-card";
       arrow.className = "hero-arrow neutral"; arrow.textContent = "—";
-      dirTxt.textContent = "Espera"; subTxt.textContent = "sin consenso suficiente";
+      dirTxt.textContent = "Espera"; subTxt.textContent = "Filtro estricto: sin consenso fuerte";
+      banner.className = "consensus-banner neutral";
+      banner.textContent = `◆ ${engine.consensusLabel}`;
     }
 
     document.getElementById("resTime").textContent = interval;
     document.getElementById("resPrice").textContent = formattedPrice;
     const topStrats = Math.max(engine.upStrats, engine.downStrats);
-    document.getElementById("resConsensus").textContent = `${topStrats}/5`;
-    document.getElementById("consensusSummary").textContent =
-      engine.finalDir === "ALZA" ? `${engine.upStrats} de 5 estrategias al alza` :
-      engine.finalDir === "CAÍDA" ? `${engine.downStrats} de 5 estrategias a la baja` :
-      `${topStrats} de 5 estrategias · sin señal dominante`;
+    document.getElementById("resConsensus").textContent = `${topStrats}/7`;
 
     document.getElementById("strategiesList").innerHTML = engine.strategies.map(s => {
       const pct = Math.round((s.vote.count / s.total) * 100);

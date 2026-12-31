@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v2.9.1",
-  "short_name": "Signal IA",
-  "description": "Panel de análisis técnico multi-indicador conectado a Twelve Data.",
+  "name": "Signal IA v3.0",
+  "short_name": "Signal IA v3.0",
+  "description": "Panel de análisis técnico multi-estrategia (7 estrategias) conectado a Twelve Data.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
