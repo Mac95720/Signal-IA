@@ -882,3 +882,99 @@ input:checked + .slider:before { transform: translateX(20px); }
   margin-bottom: 8px;
   line-height: 1.35;
 }
+
+/* v4.1: Sugerencia adaptativa de agregar/quitar/mantener estrategias */
+.q-suggestion-wrap {
+  margin-top: 8px;
+  margin-bottom: 8px;
+  background: rgba(10, 26, 33, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.q-suggestion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.q-sug-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.q-sug-badge.keep {
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(20, 184, 166, 0.45);
+}
+.q-sug-badge.remove {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+.q-sug-badge.add {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.q-suggestion-body {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: #d6e9e6;
+}
+
+/* v4.2: Selector rápido para habilitar/deshabilitar estrategias sin eliminarlas */
+.strat-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.strategy-selector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.strat-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.strat-toggle-chip.active {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(20, 184, 166, 0.65);
+  color: #99f6e4;
+}
+.strat-toggle-chip input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+.strat-item.disabled {
+  opacity: 0.48;
+}
+.pill.disabled-pill {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+}
+.q-weight-chip.disabled {
+  opacity: 0.5;
+  border-style: dashed;
+}

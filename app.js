@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.0";
+const APP_VERSION = "v4.2";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -38,6 +38,7 @@ window.onload = () => {
     document.getElementById("consensusSelect").value = savedConsensus;
   }
   updateMarketBadge();
+  renderStrategySelector();
   renderPlaceholderStrategies();
   startCountdown(document.getElementById("intervalSelect").value);
   renderAssetsGrid("all");
@@ -156,15 +157,18 @@ function renderPlaceholderStrategies() {
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
     ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
   ];
-  document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => `
-    <div class="strat-item">
+  document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => {
+    const active = isStrategyEnabled(name);
+    return `
+    <div class="strat-item ${active ? "" : "disabled"}">
       <div class="strat-row-top">
         <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
-        <span class="pill neutral">sin señal</span>
+        <span class="pill ${active ? "neutral" : "disabled-pill"}">${active ? "sin señal" : "deshabilitada"}</span>
       </div>
       <div class="strat-detail">${detail}</div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function onAssetOrIntervalChange() {
@@ -180,6 +184,7 @@ function onAssetOrIntervalChange() {
   document.getElementById("heroArrow").className = "hero-arrow neutral";
   document.getElementById("heroArrow").textContent = "—";
   document.getElementById("signalCard").className = "hero-card";
+  renderStrategySelector();
   renderPlaceholderStrategies();
   if (document.getElementById("autoToggle").checked) {
     toggleAutoMode();
@@ -331,9 +336,70 @@ let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v42";
+function loadEnabledStrategies() {
+  try {
+    const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
+    if (!raw) return Object.fromEntries(STRATEGY_NAMES.map(n => [n, true]));
+    const parsed = JSON.parse(raw);
+    const out = {};
+    STRATEGY_NAMES.forEach(n => { out[n] = parsed[n] !== false; });
+    if (!Object.values(out).some(Boolean)) {
+      STRATEGY_NAMES.forEach(n => { out[n] = true; });
+    }
+    return out;
+  } catch (e) {
+    return Object.fromEntries(STRATEGY_NAMES.map(n => [n, true]));
+  }
+}
+let enabledStrategies = loadEnabledStrategies();
+
+function isStrategyEnabled(name) {
+  return enabledStrategies[name] !== false;
+}
+
+function getActiveStrategyNames() {
+  const active = STRATEGY_NAMES.filter(isStrategyEnabled);
+  return active.length ? active : STRATEGY_NAMES.slice();
+}
+
+function renderStrategySelector() {
+  const bar = document.getElementById("strategySelectorBar");
+  const countEl = document.getElementById("enabledStrategiesCount");
+  const activeCount = STRATEGY_NAMES.filter(isStrategyEnabled).length;
+  if (countEl) countEl.textContent = `${activeCount}/${STRATEGY_NAMES.length} activas`;
+  if (!bar) return;
+
+  bar.innerHTML = STRATEGY_NAMES.map(name => {
+    const checked = isStrategyEnabled(name);
+    return `
+      <label class="strat-toggle-chip ${checked ? "active" : ""}">
+        <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleStrategyEnabled('${name}', this.checked)" />
+        <span>${name}</span>
+      </label>
+    `;
+  }).join("");
+}
+
+function toggleStrategyEnabled(name, isChecked) {
+  const next = { ...enabledStrategies, [name]: Boolean(isChecked) };
+  if (!Object.values(next).some(Boolean)) {
+    renderStrategySelector();
+    updatePWAStatus("Debe quedar al menos 1 estrategia activa.");
+    return;
+  }
+  enabledStrategies = next;
+  localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
+  renderStrategySelector();
+  renderStrategySelector();
+  renderPlaceholderStrategies();
+  updateQLearningUI(lastContextKey);
+}
+
+
 function createDefaultQMemory() {
   return {
-    version: "v4.0",
+    version: "v4.2",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -349,7 +415,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.0",
+      version: "v4.2",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -427,6 +493,70 @@ function pushQActivityLog(type, text) {
   qMemory.activityLog = qMemory.activityLog.slice(0, 12);
 }
 
+
+function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
+  const countsCtx = (qMemory.counts && qMemory.counts[activeKey]) || {};
+  const tablesCtx = (qMemory.tables && qMemory.tables[activeKey]) || {};
+  const stats = (qMemory.regimeStats && qMemory.regimeStats[activeKey]) || { wins: 0, losses: 0 };
+  const totalCtx = stats.wins + stats.losses;
+
+  const candidates = STRATEGY_NAMES.map(name => {
+    const samples = countsCtx[name] || 0;
+    const qVal = tablesCtx[name] || 0;
+    const weight = qToWeight(qVal);
+    return { name, samples, qVal, weight };
+  });
+
+  const minSamplesForAudit = 6;
+  const audited = candidates.filter(c => c.samples >= minSamplesForAudit);
+
+  if (totalCtx < minSamplesForAudit || audited.length === 0) {
+    return {
+      mode: "keep",
+      badge: "Dejar tal cual",
+      text: `Sin cambios sugeridos: faltan datos en ${activeKey} (${totalCtx}/${minSamplesForAudit} señales verificadas). Se mantiene la lista actual de 5 estrategias.`
+    };
+  }
+
+  // 1. Evaluar si conviene quitar una estrategia de bajo rendimiento persistente
+  const weak = audited
+    .filter(c => c.weight <= 0.68 || c.qVal <= -1.1)
+    .sort((a, b) => a.weight - b.weight)[0];
+
+  if (weak) {
+    return {
+      mode: "remove",
+      badge: `Sugerencia: Quitar ${weak.name}`,
+      text: `En ${activeKey}, ${weak.name} acumula ${weak.samples} muestras con peso ×${weak.weight.toFixed(2)} (Q=${weak.qVal.toFixed(2)}). Sugerencia: probar retirarla temporalmente o aislarla del consenso.`
+    };
+  }
+
+  // 2. Evaluar si conviene agregar una estrategia candidata según régimen/efectividad
+  const winRate = totalCtx > 0 ? stats.wins / totalCtx : 0;
+  const regimeName = (engineMeta && engineMeta.regime && engineMeta.regime.name) || (activeKey.split("|")[2] || "Normal");
+  const avgWeight = candidates.reduce((acc, c) => acc + c.weight, 0) / candidates.length;
+
+  if (totalCtx >= 10 && winRate < 0.48) {
+    const candidate = regimeName === "Caótica"
+      ? "Filtro ATR / Volatilidad (evitar entradas en picos)"
+      : (regimeName === "Calmada"
+        ? "Ruptura de Rango / Bollinger Squeeze"
+        : "Confluencia Multi-Temporalidad (EMA50 + RSI14)");
+    return {
+      mode: "add",
+      badge: "Sugerencia: Agregar prueba",
+      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. Sugerencia: probar agregar "${candidate}" para enriquecer el filtro.`
+    };
+  }
+
+  // 3. Si el rendimiento es sano o estable, dejar tal cual
+  return {
+    mode: "keep",
+    badge: "Dejar tal cual",
+    text: `Lista óptima por ahora en ${activeKey}: ${totalCtx} señales (${(winRate * 100).toFixed(0)}% efect.), peso promedio ×${avgWeight.toFixed(2)} y sin estrategias bajo umbral crítico. No hace falta agregar ni quitar.`
+  };
+}
+
 function updateQLearningUI(ctxKey, exploredNames = []) {
   const toggle = document.getElementById("qLearningToggle");
   const statusLbl = document.getElementById("qLearningStatusLabel");
@@ -484,10 +614,11 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
     const qVal = qMemory.tables[activeKey][name] || 0;
     const samples = qMemory.counts[activeKey][name] || 0;
     const w = qLearningEnabled ? qToWeight(qVal) : 1.0;
+    const active = isStrategyEnabled(name);
     return `
-      <div class="q-weight-chip">
-        <span><strong>${name}</strong> <span class="muted-small">(${samples})</span></span>
-        <span class="${w >= 1.05 ? "up-text" : (w <= 0.92 ? "down-text" : "teal-text")}">×${w.toFixed(2)}</span>
+      <div class="q-weight-chip ${active ? "" : "disabled"}">
+        <span><strong>${name}</strong> <span class="muted-small">(${samples}${active ? "" : " · OFF"})</span></span>
+        <span class="${!active ? "muted-small" : (w >= 1.05 ? "up-text" : (w <= 0.92 ? "down-text" : "teal-text"))}">×${w.toFixed(2)}</span>
       </div>
     `;
   }).join("");
@@ -501,6 +632,15 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
         `<div class="q-log-item ${it.type || ""}"><strong>${it.time}</strong> · ${it.text}</div>`
       ).join("");
     }
+  }
+
+  const sugBadge = document.getElementById("qSuggestionBadge");
+  const sugBody = document.getElementById("qSuggestionBody");
+  if (sugBadge && sugBody) {
+    const sug = evaluateStrategyRosterSuggestion(activeKey, { regime: { name: activeKey.split("|")[2] || "Normal" } });
+    sugBadge.className = `q-sug-badge ${sug.mode}`;
+    sugBadge.textContent = sug.badge;
+    sugBody.textContent = sug.text;
   }
 }
 
@@ -549,7 +689,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.0-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.2-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -567,7 +707,7 @@ function importQMemory(event) {
       const parsed = JSON.parse(reader.result);
       if (!parsed || typeof parsed.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.0",
+        version: "v4.2",
         updatedAt: new Date().toISOString(),
         tables: parsed.tables || {},
         counts: parsed.counts || {},
@@ -677,30 +817,34 @@ function evaluateEngine(candles, meta = {}) {
   let weightedUp = 0;
   let weightedDown = 0;
   strategies.forEach(s => {
+    s.enabled = isStrategyEnabled(s.name);
     const qVal = qMemory.tables[ctxKey][s.name] || 0;
     let weight = qLearningEnabled ? qToWeight(qVal) : 1.0;
-    if (qLearningEnabled && weight <= 0.72 && Math.random() < Q_EPSILON) {
+    if (s.enabled && qLearningEnabled && weight <= 0.72 && Math.random() < Q_EPSILON) {
       weight = 1.0;
       exploredNames.push(s.name);
       pushQActivityLog("explore", `Exploración ε=8% en ${ctxKey}: probando ${s.name} temporalmente con peso ×1.00.`);
     }
     s.qWeight = weight;
+    if (!s.enabled) return;
     if (s.vote.dir === "Alza") weightedUp += weight;
     else if (s.vote.dir === "Caída") weightedDown += weight;
   });
 
-  const reqConsensus = getRequiredConsensus();
-  const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
-  const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
+  const activeStrategies = strategies.filter(s => s.enabled);
+  const activeTotal = activeStrategies.length || 5;
+  const reqConsensus = Math.min(getRequiredConsensus(), activeTotal);
+  const upStrats = activeStrategies.filter(s => s.vote.dir === "Alza").length;
+  const downStrats = activeStrategies.filter(s => s.vote.dir === "Caída").length;
   let finalDir = "NEUTRAL";
   if (upStrats >= reqConsensus && weightedUp > weightedDown) finalDir = "ALZA";
   else if (downStrats >= reqConsensus && weightedDown > weightedUp) finalDir = "CAÍDA";
 
   const consensusLabel = finalDir === "ALZA"
-    ? `CONSENSO ${upStrats}/5 ALZA`
+    ? `CONSENSO ${upStrats}/${activeTotal} ALZA`
     : (finalDir === "CAÍDA"
-      ? `CONSENSO ${downStrats}/5 CAÍDA`
-      : `SIN CONSENSO · META ${reqConsensus}/5`);
+      ? `CONSENSO ${downStrats}/${activeTotal} CAÍDA`
+      : `SIN CONSENSO · META ${reqConsensus}/${activeTotal}`);
 
   const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)}.`;
 
@@ -820,13 +964,15 @@ async function runAnalysis() {
     const topStrats = Math.max(engine.upStrats, engine.downStrats);
     document.getElementById("resConsensus").textContent = `${topStrats}/5`;
 
+    renderStrategySelector();
     document.getElementById("strategiesList").innerHTML = engine.strategies.map(s => {
+      const active = s.enabled !== false;
       const pct = Math.round((s.vote.count / s.total) * 100);
-      const cls = s.vote.dir === "Alza" ? "up" : (s.vote.dir === "Caída" ? "down" : "neutral");
-      const icon = s.vote.dir === "Alza" ? "Alza ↑" : (s.vote.dir === "Caída" ? "Caída ↓" : "sin señal");
+      const cls = !active ? "disabled-pill" : (s.vote.dir === "Alza" ? "up" : (s.vote.dir === "Caída" ? "down" : "neutral"));
+      const icon = !active ? "deshabilitada" : (s.vote.dir === "Alza" ? "Alza ↑" : (s.vote.dir === "Caída" ? "Caída ↓" : "sin señal"));
       const qTag = typeof s.qWeight === "number" ? ` · Q×${s.qWeight.toFixed(2)}` : "";
       return `
-        <div class="strat-item">
+        <div class="strat-item ${active ? "" : "disabled"}">
           <div class="strat-row-top">
             <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%${qTag}</span></div>
             <span class="pill ${cls}">${icon}</span>
@@ -853,7 +999,7 @@ async function runAnalysis() {
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         regime: engine.regime.name,
         alignedStrategies: engine.strategies
-          .filter(s => (engine.finalDir === "ALZA" && s.vote.dir === "Alza") || (engine.finalDir === "CAÍDA" && s.vote.dir === "Caída"))
+          .filter(s => s.enabled && ((engine.finalDir === "ALZA" && s.vote.dir === "Alza") || (engine.finalDir === "CAÍDA" && s.vote.dir === "Caída")))
           .map(s => s.name),
         status: "pending",
         autoVerified: false

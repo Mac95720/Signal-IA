@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v4.0 - Panel de Análisis</title>
+  <title>Signal IA v4.2 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v4.0</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v4.2</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -121,7 +121,11 @@
     </div>
 
     <div class="section-card strategies-card">
-      <div class="section-title">◆ DECISIONES DE TODAS LAS ESTRATEGIAS</div>
+      <div class="strat-header-row">
+        <div class="section-title" style="margin:0;">◆ DECISIONES DE ESTRATEGIAS</div>
+        <span id="enabledStrategiesCount" class="muted-small">5/5 activas</span>
+      </div>
+      <div id="strategySelectorBar" class="strategy-selector-bar" aria-label="Habilitar o deshabilitar estrategias"></div>
       <div id="strategiesList"></div>
     </div>
 
@@ -147,6 +151,15 @@
       <div id="qActivityBanner" class="q-activity-banner waiting">⏳ Necesita datos: realiza un análisis para detectar el régimen y esperar que se auto-verifiquen señales (ACERTADA/FALLADA).</div>
       <div id="qNextActionText" class="q-next-action">Próximo ajuste: cuando una señal cierre, premiará (+1.0) o castigará (-1.5) a las estrategias alineadas.</div>
       <div id="qWeightsGrid" class="q-weights-grid"></div>
+      <div class="q-suggestion-wrap">
+        <div class="q-suggestion-header">
+          <span class="q-log-title" style="margin:0;">SUGERENCIA DE ESTRATEGIAS (Q-LEARNING)</span>
+          <span id="qSuggestionBadge" class="q-sug-badge keep">Sin cambios</span>
+        </div>
+        <div id="qSuggestionBody" class="q-suggestion-body">
+          Aún no hay suficientes muestras verificadas para sugerir cambios. Se mantiene la lista actual de 5 estrategias.
+        </div>
+      </div>
       <div class="q-log-wrap">
         <div class="q-log-title">REGISTRO DE APRENDIZAJE</div>
         <div id="qActivityLog" class="q-activity-log">
@@ -164,7 +177,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v4.0: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v4.2: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -228,7 +241,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v4.0 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v4.2 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

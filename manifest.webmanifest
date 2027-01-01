@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v4.0",
-  "short_name": "Signal IA v4.0",
-  "description": "Distribución 2+1 de Vela/Régimen/Consenso y monitor Q-learning en vivo con estado de análisis y próximos ajustes.",
+  "name": "Signal IA v4.2",
+  "short_name": "Signal IA v4.2",
+  "description": "Selector para habilitar o deshabilitar estrategias sin eliminarlas, con consenso dinámico y Q-learning.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
