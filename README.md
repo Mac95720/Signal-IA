@@ -1,4 +1,5 @@
-# Signal IA v4.3 (PWA)
+# Signal IA v4.4 (PWA)
 
-- **Confluencia MT (EMA50 + RSI14):** Sexta estrategia integrada al motor, selector de habilitar/deshabilitar y memoria Q-learning (con `outputsize=60` para EMA50).
-- **Verificar y actualizar versión:** El botón **Verificar versión** ahora también activa el Service Worker en espera (`SKIP_WAITING`), limpia cachés antiguas si detecta versión distinta y recarga la app.
+- **Auto-ajuste seguro con normas (`qNorms`):** Prueba cambios de roster en ventanas de 12 señales cerradas por contexto (`par|temporalidad|régimen`), hace rollback con enfriamiento de 6h si empeora y fija como norma las configuraciones estables.
+- **Sugerencias de alta manual:** Las propuestas de agregar estrategias nuevas permanecen como aviso para implementarlas manualmente.
+- **Control de norma:** Botón **🔓 Norma** para desbloquear el contexto actual y re-evaluar, además de exportación/importación JSON conjunta.

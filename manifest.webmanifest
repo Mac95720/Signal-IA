@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v4.3",
-  "short_name": "Signal IA v4.3",
-  "description": "Incluye estrategia Confluencia MT (EMA50 + RSI14) y actualización real desde Verificar versión.",
+  "name": "Signal IA v4.4",
+  "short_name": "Signal IA v4.4",
+  "description": "Auto-ajuste seguro con validación de 12 señales, rollback automático y normas persistentes por contexto.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

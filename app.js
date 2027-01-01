@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.3";
+const APP_VERSION = "v4.4";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -337,7 +337,7 @@ let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
-const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v43";
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v44";
 function loadEnabledStrategies() {
   try {
     const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
@@ -400,7 +400,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.3",
+    version: "v4.4",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -416,7 +416,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.3",
+      version: "v4.4",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -575,7 +575,9 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
   const stats = qMemory.regimeStats[activeKey] || { wins: 0, losses: 0 };
   const totalCtxSamples = stats.wins + stats.losses;
   const expText = exploredNames.length ? ` · Explorando: ${exploredNames.join(", ")}` : "";
-  summaryEl.textContent = `${activeKey} · W:${stats.wins} / L:${stats.losses}${expText}`;
+  const norm = ensureNorm(activeKey);
+  const normTag = norm.status === 'locked' ? ' · NORMA FIJADA' : (norm.status === 'trial' && norm.trial ? ` · PRUEBA ${norm.trial.wins + norm.trial.losses}/${norm.trial.target}` : ' · APRENDIENDO');
+  summaryEl.textContent = `${activeKey} · W:${stats.wins} / L:${stats.losses}${normTag}${expText}`;
 
   const liveDot = document.getElementById("qLiveDot");
   const liveTxt = document.getElementById("qLiveStateText");
@@ -645,6 +647,126 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
   }
 }
 
+
+const Q_NORM_STORAGE_KEY = "signal_q_norms_v44";
+const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v44";
+const MIN_TRIALS_FOR_NORM = 12;
+let qAutoAdjustEnabled = localStorage.getItem(Q_AUTO_ADJUST_KEY) !== "false";
+let qNorms = loadQNorms();
+
+function createDefaultNormEntry(ctxKey) {
+  return {
+    ctxKey,
+    status: "learning",
+    baselineRate: null,
+    normConsensus: null,
+    normEnabled: null,
+    trial: null,
+    cooldownUntil: 0,
+    updatedAt: new Date().toISOString()
+  };
+}
+function loadQNorms() {
+  try { return JSON.parse(localStorage.getItem(Q_NORM_STORAGE_KEY) || "{}"); } catch (e) { return {}; }
+}
+function saveQNorms() {
+  localStorage.setItem(Q_NORM_STORAGE_KEY, JSON.stringify(qNorms));
+}
+function ensureNorm(ctxKey) {
+  if (!qNorms[ctxKey]) qNorms[ctxKey] = createDefaultNormEntry(ctxKey);
+  return qNorms[ctxKey];
+}
+function applySavedNormIfAny(ctxKey) {
+  if (!qAutoAdjustEnabled) return;
+  const norm = ensureNorm(ctxKey);
+  if (norm.status === "locked" && norm.normEnabled) {
+    enabledStrategies = { ...enabledStrategies, ...norm.normEnabled };
+    localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
+    if (norm.normConsensus && ["3", "4", "6"].includes(String(norm.normConsensus))) {
+      const sel = document.getElementById("consensusSelect");
+      if (sel) sel.value = String(norm.normConsensus);
+      localStorage.setItem("signal_consensus", String(norm.normConsensus));
+    }
+    renderStrategySelector();
+  }
+}
+function evaluateAutoNormLifecycle(ctxKey, won) {
+  if (!qAutoAdjustEnabled) return;
+  const norm = ensureNorm(ctxKey);
+  const stats = qMemory.regimeStats[ctxKey] || { wins: 0, losses: 0 };
+  const total = stats.wins + stats.losses;
+  const currentRate = total ? stats.wins / total : 0;
+
+  if (norm.status === "trial" && norm.trial) {
+    if (won) norm.trial.wins += 1;
+    else norm.trial.losses += 1;
+    const done = norm.trial.wins + norm.trial.losses;
+    if (done < norm.trial.target) {
+      saveQNorms();
+      return;
+    }
+    const trialRate = norm.trial.wins / done;
+    const baseRate = norm.baselineRate ?? currentRate;
+    const passed = trialRate >= baseRate - 0.02 && trialRate >= 0.50;
+    if (passed) {
+      norm.status = "locked";
+      norm.normEnabled = { ...enabledStrategies };
+      norm.normConsensus = getRequiredConsensus();
+      norm.baselineRate = Math.max(baseRate, trialRate);
+      norm.trial = null;
+      norm.updatedAt = new Date().toISOString();
+      pushQActivityLog("win", `NORMA GRABADA en ${ctxKey}: ${(trialRate * 100).toFixed(0)}% en ${done} señales (consenso ${norm.normConsensus}).`);
+    } else {
+      enabledStrategies = { ...norm.trial.snapshotEnabled };
+      localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
+      const sel = document.getElementById("consensusSelect");
+      if (sel) sel.value = String(norm.trial.snapshotConsensus);
+      localStorage.setItem("signal_consensus", String(norm.trial.snapshotConsensus));
+      norm.status = total >= MIN_TRIALS_FOR_NORM ? "locked" : "learning";
+      norm.trial = null;
+      norm.cooldownUntil = Date.now() + 1000 * 60 * 60 * 6;
+      pushQActivityLog("loss", `ROLLBACK en ${ctxKey}: prueba ${(trialRate * 100).toFixed(0)}% no superó la base; se restauró la configuración previa.`);
+    }
+    renderStrategySelector();
+    saveQNorms();
+    return;
+  }
+
+  if (Date.now() < (norm.cooldownUntil || 0) || total < MIN_TRIALS_FOR_NORM) return;
+  const sug = evaluateStrategyRosterSuggestion(ctxKey, { regime: { name: ctxKey.split("|")[2] || "Normal" } });
+  if (sug.mode === "remove") {
+    const weakName = sug.badge.replace(/^Sugerencia:\s*Quitar\s*/i, "").trim();
+    const activeNames = getActiveStrategyNames();
+    if (activeNames.includes(weakName) && activeNames.length >= 3) {
+      norm.baselineRate = currentRate;
+      norm.trial = {
+        snapshotEnabled: { ...enabledStrategies },
+        snapshotConsensus: getRequiredConsensus(),
+        wins: 0,
+        losses: 0,
+        target: MIN_TRIALS_FOR_NORM
+      };
+      norm.status = "trial";
+      enabledStrategies[weakName] = false;
+      localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
+      renderStrategySelector();
+      pushQActivityLog("explore", `PRUEBA (${MIN_TRIALS_FOR_NORM} señales) en ${ctxKey}: pausando ${weakName} para validar sobre ${(currentRate * 100).toFixed(0)}%.`);
+      saveQNorms();
+    }
+  }
+}
+function unlockNormForContext(ctxKey) {
+  const targetKey = ctxKey || lastContextKey || `${document.getElementById("symbolSelect").value}|${document.getElementById("intervalSelect").value}|Normal`;
+  const norm = ensureNorm(targetKey);
+  norm.status = "learning";
+  norm.trial = null;
+  norm.cooldownUntil = 0;
+  saveQNorms();
+  pushQActivityLog("explore", `Norma desbloqueada en ${targetKey} para re-evaluación.`);
+  saveQMemory();
+  updateQLearningUI(targetKey);
+}
+
 function updateQFromOutcome(item, won) {
   const ctxKey = getContextKey(item.symbol, item.interval, item.regime || "Normal");
   ensureQContext(ctxKey);
@@ -675,6 +797,7 @@ function updateQFromOutcome(item, won) {
   const outcomeLbl = won ? "ACERTADA (+1.0)" : "FALLADA (-1.5)";
   pushQActivityLog(won ? "win" : "loss", `${outcomeLbl} en ${ctxKey}: ${changes.join(", ")}`);
 
+  evaluateAutoNormLifecycle(ctxKey, won);
   saveQMemory();
   updateQLearningUI(ctxKey);
 }
@@ -686,11 +809,11 @@ function toggleQLearning() {
 }
 
 function exportQMemory() {
-  const blob = new Blob([JSON.stringify(qMemory, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ qMemory, qNorms }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.3-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.4-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -706,14 +829,17 @@ function importQMemory(event) {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(reader.result);
-      if (!parsed || typeof parsed.tables !== "object") throw new Error("Formato inválido");
+      const mem = parsed.qMemory || parsed;
+      if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.3",
+        version: "v4.4",
         updatedAt: new Date().toISOString(),
-        tables: parsed.tables || {},
-        counts: parsed.counts || {},
-        regimeStats: parsed.regimeStats || {}
+        tables: mem.tables || {},
+        counts: mem.counts || {},
+        regimeStats: mem.regimeStats || {},
+        activityLog: Array.isArray(mem.activityLog) ? mem.activityLog.slice(0, 12) : []
       };
+      if (parsed.qNorms && typeof parsed.qNorms === "object") { qNorms = parsed.qNorms; saveQNorms(); }
       saveQMemory();
       updateQLearningUI(lastContextKey);
       updatePWAStatus("Memoria Q importada.");
@@ -727,6 +853,8 @@ function importQMemory(event) {
 
 function resetQMemory() {
   qMemory = createDefaultQMemory();
+  qNorms = {};
+  saveQNorms();
   saveQMemory();
   updateQLearningUI(lastContextKey);
   updatePWAStatus("Memoria Q reiniciada.");
@@ -928,6 +1056,8 @@ async function runAnalysis() {
     // 2. Detectar régimen y evaluar señal actual con Q-learning
     const regime = detectMarketRegime(candles);
     updateRegimeBadge(regime);
+    const preCtxKey = getContextKey(symbol, interval, regime.name);
+    applySavedNormIfAny(preCtxKey);
     const engine = evaluateEngine(candles, { symbol, interval, regime });
     lastContextKey = engine.ctxKey;
     updateQLearningUI(engine.ctxKey, engine.exploredNames);

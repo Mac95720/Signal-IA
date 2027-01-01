@@ -658,7 +658,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 }
 .q-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
 .btn-small.danger {
@@ -985,3 +985,16 @@ input:checked + .slider:before { transform: translateX(20px); }
   color: #99f6e4;
   border-color: rgba(20, 184, 166, 0.75);
 }
+
+/* v4.4: Estado de norma consolidada / prueba controlada */
+.q-norm-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.q-norm-badge.learning { color: #cbd5e1; background: rgba(30, 53, 61, 0.85); }
+.q-norm-badge.trial { color: #fde68a; background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.55); }
+.q-norm-badge.locked { color: #6ee7b7; background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.65); }
