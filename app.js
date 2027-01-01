@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.7";
+const APP_VERSION = "v4.8";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -28,6 +28,7 @@ let lastDirection = null;
 let isInitialBoot = true;
 
 window.onload = () => {
+  try {
   const savedKey = localStorage.getItem("td_api_key");
   if (savedKey) {
     document.getElementById("apiKeyInput").value = savedKey;
@@ -48,7 +49,10 @@ window.onload = () => {
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+    navigator.serviceWorker.register("./service-worker.js?v=4.8").catch(() => {});
+  }
+  } catch (err) {
+    updatePWAStatus("Iniciado con advertencia: " + (err && err.message ? err.message : "revisa consola"));
   }
 };
 
@@ -337,7 +341,7 @@ let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
-const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v47";
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v48";
 function loadEnabledStrategies() {
   try {
     const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
@@ -392,7 +396,6 @@ function toggleStrategyEnabled(name, isChecked) {
   enabledStrategies = next;
   localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
   renderStrategySelector();
-  renderStrategySelector();
   renderPlaceholderStrategies();
   updateQLearningUI(lastContextKey);
 }
@@ -400,7 +403,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.7",
+    version: "v4.8",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -416,7 +419,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.7",
+      version: "v4.8",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -538,8 +541,6 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
 
   const countsCtx = (qMemory.counts && qMemory.counts[activeKey]) || {};
   const tablesCtx = (qMemory.tables && qMemory.tables[activeKey]) || {};
-  const stats = (qMemory.regimeStats && qMemory.regimeStats[activeKey]) || { wins: 0, losses: 0 };
-  const totalCtx = stats.wins + stats.losses;
 
   const candidates = STRATEGY_NAMES.map(name => {
     const samples = countsCtx[name] || 0;
@@ -688,8 +689,8 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
 }
 
 
-const Q_NORM_STORAGE_KEY = "signal_q_norms_v47";
-const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v47";
+const Q_NORM_STORAGE_KEY = "signal_q_norms_v48";
+const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v48";
 const MIN_TRIALS_FOR_NORM = 12;
 let qAutoAdjustEnabled = localStorage.getItem(Q_AUTO_ADJUST_KEY) !== "false";
 let qNorms = loadQNorms();
@@ -853,7 +854,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.7-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.8-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -872,7 +873,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.7",
+        version: "v4.8",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
