@@ -1,7 +1,7 @@
-# Signal IA v4.7 (PWA)
+# Signal IA v4.9 (PWA)
 
-Paquete completo listo para desplegar en hosting estático / PWA:
-- **Verificación de versión sin bloqueos:** `withTimeout()` (4.5s fetch / 6s watchdog), reactivación segura del botón y recarga limpia por Service Worker.
-- **Auto-ajuste real y honesto:** Endurece consenso (p. ej. 4/6 → 5/6) ante baja efectividad con prueba de 12 velas, rollback y enfriamiento de 6h.
-- **Filtros en sombra:** Calcula `Wick Ratio`, `ATR Spike` y `Bollinger Squeeze` en cada análisis.
-- **Estados claros en la tarjeta:** `Auto-ajuste aplicado`, `En prueba N/12` y `Requiere código`.
+Corrección definitiva del congelamiento presente desde v4.5:
+- **Fix de `SyntaxError` en `app.js`:** Eliminadas las **4** declaraciones `const` duplicadas dentro de `evaluateStrategyRosterSuggestion()`:
+  - `stats` y `totalCtx` (ya corregidas en v4.8)
+  - `winRate` y `regimeName` (corregidas en **v4.9**; eran las que todavía impedían que el navegador ejecutara `app.js` y dejaban toda la app congelada en `Estado: verificando entorno...`).
+- **Íconos y caché versionados (`?v=4.9`):** `index.html`, `manifest.webmanifest`, `service-worker.js` e íconos PNG actualizados a `v4.9`.

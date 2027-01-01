@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.8";
+const APP_VERSION = "v4.9";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -49,7 +49,7 @@ window.onload = () => {
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js?v=4.8").catch(() => {});
+    navigator.serviceWorker.register("./service-worker.js?v=4.9").catch(() => {});
   }
   } catch (err) {
     updatePWAStatus("Iniciado con advertencia: " + (err && err.message ? err.message : "revisa consola"));
@@ -403,7 +403,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.8",
+    version: "v4.9",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -419,7 +419,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.8",
+      version: "v4.9",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -574,8 +574,6 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
   }
 
   // 2. Evaluar si conviene agregar una estrategia candidata según régimen/efectividad
-  const winRate = totalCtx > 0 ? stats.wins / totalCtx : 0;
-  const regimeName = (engineMeta && engineMeta.regime && engineMeta.regime.name) || (activeKey.split("|")[2] || "Normal");
   const avgWeight = candidates.reduce((acc, c) => acc + c.weight, 0) / candidates.length;
 
   if (totalCtx >= 10 && winRate < 0.48) {
@@ -854,7 +852,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.8-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.9-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -873,7 +871,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.8",
+        version: "v4.9",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
