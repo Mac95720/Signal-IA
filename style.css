@@ -1016,7 +1016,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   border-color: rgba(245, 158, 11, 0.65);
 }
 
-/* v4.10: Checkbox a la izquierda de cada estrategia para ahorrar espacio */
+/* v4.11: Checkbox a la izquierda de cada estrategia para ahorrar espacio */
 .strat-left {
   display: flex;
   align-items: center;

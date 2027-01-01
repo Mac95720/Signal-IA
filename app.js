@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.10";
+const APP_VERSION = "v4.11";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -49,7 +49,7 @@ window.onload = () => {
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js?v=4.10").catch(() => {});
+    navigator.serviceWorker.register("./service-worker.js?v=4.11").catch(() => {});
   }
   } catch (err) {
     updatePWAStatus("Iniciado con advertencia: " + (err && err.message ? err.message : "revisa consola"));
@@ -406,7 +406,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.10",
+    version: "v4.11",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -422,7 +422,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.10",
+      version: "v4.11",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -527,15 +527,19 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
 
   if (totalCtx >= 10 && winRate < 0.48) {
     const req = getRequiredConsensus();
-    const filterMsg = regimeName === "Caótica"
-      ? "filtro sombra ATR/Volatilidad activo"
-      : (regimeName === "Calmada"
-        ? "filtro sombra Squeeze/Rango activo"
-        : "filtro sombra Wick Ratio activo");
+    const af = getActiveAutoFilters(activeKey);
+    const activeNames = getAutoFilterLabels(af);
+    const filterMsg = activeNames.length
+      ? `filtros activos: ${activeNames.join(", ")}`
+      : (regimeName === "Caótica"
+        ? "listo para activar ATR Guard"
+        : (regimeName === "Calmada"
+          ? "listo para activar Bollinger Squeeze"
+          : "listo para activar Wick Ratio"));
     return {
-      mode: "scheduled",
-      badge: "Auto-ajuste activo",
-      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. El sistema ajusta automáticamente pesos Q, consenso (${req}/6) y ${filterMsg} sin intervención manual.`
+      mode: "applied",
+      badge: activeNames.length ? "Filtros activos" : "Auto-ajuste activo",
+      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. Consenso ${req}/6 y ${filterMsg} operando de forma automática (sin requerir código).`
     };
   }
 
@@ -713,7 +717,23 @@ function saveQNorms() {
 }
 function ensureNorm(ctxKey) {
   if (!qNorms[ctxKey]) qNorms[ctxKey] = createDefaultNormEntry(ctxKey);
+  if (!qNorms[ctxKey].autoFilters) {
+    qNorms[ctxKey].autoFilters = { wickRatio: false, atrGuard: false, squeezeGuard: false };
+  }
   return qNorms[ctxKey];
+}
+
+function getActiveAutoFilters(ctxKey) {
+  const norm = ensureNorm(ctxKey);
+  return norm.autoFilters || { wickRatio: false, atrGuard: false, squeezeGuard: false };
+}
+
+function getAutoFilterLabels(af) {
+  const names = [];
+  if (af.wickRatio) names.push("Wick Ratio");
+  if (af.atrGuard) names.push("ATR Guard");
+  if (af.squeezeGuard) names.push("Bollinger Squeeze");
+  return names;
 }
 function applySavedNormIfAny(ctxKey) {
   if (!qAutoAdjustEnabled) return;
@@ -761,6 +781,9 @@ function evaluateAutoNormLifecycle(ctxKey, won) {
       const sel = document.getElementById("consensusSelect");
       if (sel) sel.value = String(norm.trial.snapshotConsensus);
       localStorage.setItem("signal_consensus", String(norm.trial.snapshotConsensus));
+      if (norm.trial.snapshotAutoFilters) {
+        norm.autoFilters = { ...norm.trial.snapshotAutoFilters };
+      }
       norm.status = total >= MIN_TRIALS_FOR_NORM ? "locked" : "learning";
       norm.trial = null;
       norm.cooldownUntil = Date.now() + 1000 * 60 * 60 * 6;
@@ -773,23 +796,40 @@ function evaluateAutoNormLifecycle(ctxKey, won) {
 
   if (Date.now() < (norm.cooldownUntil || 0) || total < MIN_TRIALS_FOR_NORM) return;
   const sug = evaluateStrategyRosterSuggestion(ctxKey, { regime: { name: ctxKey.split("|")[2] || "Normal" } });
-  if (totalCtx >= 10 && currentRate < 0.48 && norm.status === "learning") {
+  if (total >= 10 && currentRate < 0.48 && norm.status === "learning") {
     const req = getRequiredConsensus();
-    if (req < 5) {
+    const regimeName = ctxKey.split("|")[2] || "Normal";
+    const af = getActiveAutoFilters(ctxKey);
+    const snapshotAutoFilters = { ...af };
+    let activatedFilter = null;
+    if (regimeName === "Caótica" && !af.atrGuard) {
+      af.atrGuard = true;
+      activatedFilter = "ATR Guard";
+    } else if (regimeName === "Calmada" && !af.squeezeGuard) {
+      af.squeezeGuard = true;
+      activatedFilter = "Bollinger Squeeze";
+    } else if (!af.wickRatio) {
+      af.wickRatio = true;
+      activatedFilter = "Wick Ratio";
+    }
+    if (activatedFilter || req < 5) {
+      norm.autoFilters = af;
       norm.baselineRate = currentRate;
       norm.trial = {
         snapshotEnabled: { ...enabledStrategies },
         snapshotConsensus: req,
+        snapshotAutoFilters,
         wins: 0,
         losses: 0,
         target: MIN_TRIALS_FOR_NORM
       };
       norm.status = "trial";
-      const nextReq = Math.min(6, req + 1);
+      const nextReq = req < 5 ? Math.min(6, req + 1) : req;
       const sel = document.getElementById("consensusSelect");
       if (sel) sel.value = String(nextReq);
       localStorage.setItem("signal_consensus", String(nextReq));
-      pushQActivityLog("explore", `AUTO-AJUSTE en ${ctxKey}: consenso elevado de ${req}/6 a ${nextReq}/6 en prueba (${MIN_TRIALS_FOR_NORM} señales).`);
+      const fTxt = activatedFilter ? ` + filtro ${activatedFilter} ACTIVADO` : "";
+      pushQActivityLog("explore", `AUTO-AJUSTE en ${ctxKey}: consenso ${req}→${nextReq}/6${fTxt} en prueba (${MIN_TRIALS_FOR_NORM} señales).`);
       saveQNorms();
       return;
     }
@@ -873,7 +913,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.10-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.11-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -892,7 +932,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.10",
+        version: "v4.11",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
@@ -1071,9 +1111,18 @@ function evaluateEngine(candles, meta = {}) {
   const reqConsensus = Math.min(getRequiredConsensus(), activeTotal);
   const upStrats = activeStrategies.filter(s => s.vote.dir === "Alza").length;
   const downStrats = activeStrategies.filter(s => s.vote.dir === "Caída").length;
+  const autoFilters = getActiveAutoFilters(ctxKey);
+  let blockedBy = [];
   let finalDir = "NEUTRAL";
   if (upStrats >= reqConsensus && weightedUp > weightedDown) finalDir = "ALZA";
   else if (downStrats >= reqConsensus && weightedDown > weightedUp) finalDir = "CAÍDA";
+
+  if (finalDir !== "NEUTRAL") {
+    if (autoFilters.atrGuard && shadow.atrSpike) blockedBy.push("ATR Guard");
+    if (autoFilters.squeezeGuard && shadow.squeezeActive) blockedBy.push("Squeeze");
+    if (autoFilters.wickRatio && !shadow.wickRatioPass) blockedBy.push("Wick Ratio");
+    if (blockedBy.length) finalDir = "NEUTRAL";
+  }
 
   const consensusLabel = finalDir === "ALZA"
     ? `CONSENSO ${upStrats}/${activeTotal} ALZA`
@@ -1082,7 +1131,10 @@ function evaluateEngine(candles, meta = {}) {
       : `SIN CONSENSO · META ${reqConsensus}/${activeTotal}`);
 
   const shadowTag = `Wick:${shadow.wickRatioPass ? 'OK' : 'NO'}/ATR:${shadow.atrSpike ? 'ALTO' : 'OK'}/Sqz:${shadow.squeezeActive ? 'SI' : 'NO'}`;
-  const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)} · Sombra[${shadowTag}].`;
+  const blockTag = blockedBy.length ? ` · Bloqueada por [${blockedBy.join(", ")}]` : "";
+  const activeF = getAutoFilterLabels(autoFilters);
+  const afTag = activeF.length ? ` · Filtros:[${activeF.join(", ")}]` : "";
+  const justification = `${consensusLabel}${blockTag}${afTag} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)} · Sombra[${shadowTag}].`;
 
   return { strategies, upStrats, downStrats, activeTotal, weightedUp, weightedDown, finalDir, reqConsensus, consensusLabel, justification, lastC, regime, ctxKey, exploredNames };
 }

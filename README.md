@@ -1,6 +1,7 @@
-# Signal IA v4.10 (PWA)
+# Signal IA v4.11 (PWA)
 
 Cambios en esta versión:
-- **Tilde a la izquierda de cada estrategia:** Se ocultó la barra superior de chips para ahorrar espacio y se ubicó el checkbox de habilitar/deshabilitar directamente a la izquierda del nombre de cada estrategia.
-- **Auto-ajuste automático sin "Requiere código":** Cuando la efectividad baja del 48% con ≥10 señales, el sistema eleva automáticamente el consenso en modo prueba (si es <5/6), aplica pesos Q y reporta los filtros sombra activos en lugar de pedir intervención manual.
-- **Íconos y caché versionados (`?v=4.10`).**
+- **Filtros autónomos reales (sin pedir código):** El motor ahora puede activar, aplicar y revertir automáticamente los filtros **Wick Ratio** (Normal), **ATR Guard** (Caótica) y **Bollinger Squeeze** (Calmada) por cada contexto cuando la efectividad cae bajo 48% con ≥10 señales.
+- **Corrección en `evaluateAutoNormLifecycle()`:** Se corrigió la referencia `totalCtx` → `total` para que el auto-ajuste se dispare correctamente.
+- **Rollback completo:** Si una prueba de 12 señales no mejora la tasa base, el motor revierte consenso, estrategias y filtros automáticos.
+- **Transparencia en Justificación:** Cuando un filtro automático bloquea una señal, se muestra explícitamente en la justificación (`Bloqueada por [...]`).
