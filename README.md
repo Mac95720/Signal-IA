@@ -1,4 +1,4 @@
-# Signal IA v4.2 (PWA)
+# Signal IA v4.3 (PWA)
 
-- **Selector de estrategias (habilitar/deshabilitar):** Permite apagar o encender cualquier estrategia de la lista sin borrarla ni perder su memoria Q-learning.
-- **Consenso dinámico:** Si deshabilitas una estrategia, el consenso requerido y los votos se recalculan sobre las estrategias activas (siempre exigiendo al menos 1 activa).
+- **Confluencia MT (EMA50 + RSI14):** Sexta estrategia integrada al motor, selector de habilitar/deshabilitar y memoria Q-learning (con `outputsize=60` para EMA50).
+- **Verificar y actualizar versión:** El botón **Verificar versión** ahora también activa el Service Worker en espera (`SKIP_WAITING`), limpia cachés antiguas si detecta versión distinta y recarga la app.

@@ -978,3 +978,10 @@ input:checked + .slider:before { transform: translateX(20px); }
   opacity: 0.5;
   border-style: dashed;
 }
+
+/* v4.3: Botón de actualización forzada desde Verificar versión */
+.btn-pwa.update-ready {
+  background: rgba(20, 184, 166, 0.24);
+  color: #99f6e4;
+  border-color: rgba(20, 184, 166, 0.75);
+}

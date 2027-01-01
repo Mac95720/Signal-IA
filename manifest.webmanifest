@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v4.2",
-  "short_name": "Signal IA v4.2",
-  "description": "Selector para habilitar o deshabilitar estrategias sin eliminarlas, con consenso dinámico y Q-learning.",
+  "name": "Signal IA v4.3",
+  "short_name": "Signal IA v4.3",
+  "description": "Incluye estrategia Confluencia MT (EMA50 + RSI14) y actualización real desde Verificar versión.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

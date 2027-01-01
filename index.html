@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v4.2 - Panel de Análisis</title>
+  <title>Signal IA v4.3 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v4.2</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v4.3</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -43,7 +43,7 @@
         <div class="hero-price-side">
           <span class="meta-label">PRECIO</span>
           <strong id="resPrice" class="price-big">--</strong>
-          <span class="meta-sub"><span id="resTime">1 min</span> · <span id="resConsensus">0/5</span></span>
+          <span class="meta-sub"><span id="resTime">1 min</span> · <span id="resConsensus">0/6</span></span>
         </div>
       </div>
 
@@ -61,7 +61,7 @@
         </div>
         <div class="status-deck-bottom">
           <span class="sd-label">🎯 CONSENSO</span>
-          <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
+          <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/6</span>
         </div>
       </div>
     </div>
@@ -99,9 +99,9 @@
       <div class="consensus-row">
         <label for="consensusSelect" class="consensus-label">Consenso requerido</label>
         <select id="consensusSelect" onchange="onConsensusChange()">
-          <option value="3">3 de 5 (Estándar)</option>
-          <option value="4" selected>4 de 5 (Estricto)</option>
-          <option value="5">5 de 5 (Full consenso)</option>
+          <option value="3">3 de 6 (Estándar)</option>
+          <option value="4" selected>4 de 6 (Estricto)</option>
+          <option value="6">6 de 6 (Full consenso)</option>
         </select>
       </div>
       <div class="auto-inline-row">
@@ -123,7 +123,7 @@
     <div class="section-card strategies-card">
       <div class="strat-header-row">
         <div class="section-title" style="margin:0;">◆ DECISIONES DE ESTRATEGIAS</div>
-        <span id="enabledStrategiesCount" class="muted-small">5/5 activas</span>
+        <span id="enabledStrategiesCount" class="muted-small">6/6 activas</span>
       </div>
       <div id="strategySelectorBar" class="strategy-selector-bar" aria-label="Habilitar o deshabilitar estrategias"></div>
       <div id="strategiesList"></div>
@@ -157,7 +157,7 @@
           <span id="qSuggestionBadge" class="q-sug-badge keep">Sin cambios</span>
         </div>
         <div id="qSuggestionBody" class="q-suggestion-body">
-          Aún no hay suficientes muestras verificadas para sugerir cambios. Se mantiene la lista actual de 5 estrategias.
+          Aún no hay suficientes muestras verificadas para sugerir cambios. Se mantiene la lista actual de 6 estrategias.
         </div>
       </div>
       <div class="q-log-wrap">
@@ -177,7 +177,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v4.2: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v4.3: requiere consenso fuerte (≥ 4/6 estrategias) con Confluencia MT (EMA50 + RSI14) y Q-learning.
       </div>
     </div>
 
@@ -241,7 +241,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v4.2 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v4.3 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

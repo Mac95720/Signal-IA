@@ -1,4 +1,4 @@
-const CACHE_NAME = "signal-ia-v4.2-shell";
+const CACHE_NAME = "signal-ia-v4.3-shell";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,12 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
   self.skipWaiting();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

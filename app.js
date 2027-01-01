@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.2";
+const APP_VERSION = "v4.3";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -155,7 +155,8 @@ function renderPlaceholderStrategies() {
     ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
     ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
-    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"]
+    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"],
+    ["Confluencia MT", "0/4", "EMA 50 · RSI 14 · Sesgo multi-período"]
   ];
   document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => {
     const active = isStrategyEnabled(name);
@@ -330,13 +331,13 @@ const Q_GAMMA = 0.55;
 const Q_EPSILON = 0.08;
 const Q_WEIGHT_MIN = 0.5;
 const Q_WEIGHT_MAX = 1.5;
-const STRATEGY_NAMES = ["Tendencia", "Reversión", "Canales", "Momentum", "Estructura"];
+const STRATEGY_NAMES = ["Tendencia", "Reversión", "Canales", "Momentum", "Estructura", "Confluencia MT"];
 
 let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
-const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v42";
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v43";
 function loadEnabledStrategies() {
   try {
     const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
@@ -399,7 +400,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.2",
+    version: "v4.3",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -415,7 +416,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.2",
+      version: "v4.3",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -514,7 +515,7 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
     return {
       mode: "keep",
       badge: "Dejar tal cual",
-      text: `Sin cambios sugeridos: faltan datos en ${activeKey} (${totalCtx}/${minSamplesForAudit} señales verificadas). Se mantiene la lista actual de 5 estrategias.`
+      text: `Sin cambios sugeridos: faltan datos en ${activeKey} (${totalCtx}/${minSamplesForAudit} señales verificadas). Se mantiene la lista actual de 6 estrategias.`
     };
   }
 
@@ -541,7 +542,7 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
       ? "Filtro ATR / Volatilidad (evitar entradas en picos)"
       : (regimeName === "Calmada"
         ? "Ruptura de Rango / Bollinger Squeeze"
-        : "Confluencia Multi-Temporalidad (EMA50 + RSI14)");
+        : "Filtro de Volumen / Vela de Rechazo (Wick Ratio)");
     return {
       mode: "add",
       badge: "Sugerencia: Agregar prueba",
@@ -689,7 +690,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.2-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.3-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -707,7 +708,7 @@ function importQMemory(event) {
       const parsed = JSON.parse(reader.result);
       if (!parsed || typeof parsed.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.2",
+        version: "v4.3",
         updatedAt: new Date().toISOString(),
         tables: parsed.tables || {},
         counts: parsed.counts || {},
@@ -801,12 +802,24 @@ function evaluateEngine(candles, meta = {}) {
   const eUp = eChecks.filter(Boolean).length;
   const eVote = voteFromScore(eUp, eChecks.length - eUp, 5);
 
+  const ema50 = calcEMA(closes, 50);
+  const prevEma50 = calcEMA(closes.slice(0, -1), 50);
+  const mtChecks = [
+    lastC > ema50,
+    ema21 > ema50,
+    ema50 > prevEma50,
+    (lastC > ema50 && rsi14 >= 52) || (lastC < ema50 && rsi14 <= 48)
+  ];
+  const mtUp = mtChecks.filter(Boolean).length;
+  const mtVote = voteFromScore(mtUp, mtChecks.length - mtUp, 4);
+
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
     { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
-    { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
+    { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` },
+    { name: "Confluencia MT", total: 4, vote: mtVote, detail: `EMA50 ${lastC >= ema50 ? "↑" : "↓"} · RSI14 ${rsi14.toFixed(0)}` }
   ];
 
   const regime = meta.regime || { name: "Normal", label: "Normal", ratio: 1.0 };
@@ -848,7 +861,7 @@ function evaluateEngine(candles, meta = {}) {
 
   const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)}.`;
 
-  return { strategies, upStrats, downStrats, weightedUp, weightedDown, finalDir, reqConsensus, consensusLabel, justification, lastC, regime, ctxKey, exploredNames };
+  return { strategies, upStrats, downStrats, activeTotal, weightedUp, weightedDown, finalDir, reqConsensus, consensusLabel, justification, lastC, regime, ctxKey, exploredNames };
 }
 
 // Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
@@ -897,7 +910,7 @@ async function runAnalysis() {
   if (qTxt && qLearningEnabled) qTxt.textContent = "Analizando velas, régimen y pesos Q...";
 
   try {
-    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=45&apikey=${encodeURIComponent(apiKey)}`;
+    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=60&apikey=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url);
     const data = await res.json();
     if (data.status === "error" || !data.values) {
@@ -942,13 +955,13 @@ async function runAnalysis() {
     if (engine.finalDir === "ALZA") {
       card.className = "hero-card up strong-up pulse-up";
       arrow.className = "hero-arrow up"; arrow.textContent = "↑";
-      dirTxt.textContent = "Alza"; subTxt.textContent = `Consenso ${engine.upStrats}/5 · ${trendTag} · Espera la próxima vela`;
+      dirTxt.textContent = "Alza"; subTxt.textContent = `Consenso ${engine.upStrats}/${engine.activeTotal || 6} · ${trendTag} · Espera la próxima vela`;
       banner.className = "consensus-banner up";
       banner.textContent = `▲ ${engine.consensusLabel}`;
     } else if (engine.finalDir === "CAÍDA") {
       card.className = "hero-card down strong-down pulse-down";
       arrow.className = "hero-arrow down"; arrow.textContent = "↓";
-      dirTxt.textContent = "Caída"; subTxt.textContent = `Consenso ${engine.downStrats}/5 · ${trendTag} · Espera la próxima vela`;
+      dirTxt.textContent = "Caída"; subTxt.textContent = `Consenso ${engine.downStrats}/${engine.activeTotal || 6} · ${trendTag} · Espera la próxima vela`;
       banner.className = "consensus-banner down";
       banner.textContent = `▼ ${engine.consensusLabel}`;
     } else {
@@ -962,7 +975,7 @@ async function runAnalysis() {
         document.getElementById("resTime").textContent = interval;
     document.getElementById("resPrice").textContent = formattedPrice;
     const topStrats = Math.max(engine.upStrats, engine.downStrats);
-    document.getElementById("resConsensus").textContent = `${topStrats}/5`;
+    document.getElementById("resConsensus").textContent = `${topStrats}/${engine.activeTotal || 6}`;
 
     renderStrategySelector();
     document.getElementById("strategiesList").innerHTML = engine.strategies.map(s => {
@@ -1142,15 +1155,35 @@ async function uninstallPWA() {
 }
 async function checkAppVersion() {
   const el = document.getElementById("pwaStatusText");
-  el.textContent = "Verificando versión...";
+  const btn = document.getElementById("checkVersionBtn");
+  el.textContent = "Verificando y buscando actualización...";
   try {
     const res = await fetch(`./manifest.webmanifest?t=${Date.now()}`, { cache: "no-store" });
     const manifest = await res.json();
+    const serverName = manifest.name || APP_VERSION;
+    let reg = null;
     if ("serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) await reg.update();
+      reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.update();
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          el.textContent = `Actualizando a ${serverName}...`;
+          navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), { once: true });
+          setTimeout(() => window.location.reload(), 1200);
+          return;
+        }
+      }
     }
-    el.textContent = `Local: Signal IA ${APP_VERSION} · Servidor: ${manifest.name || APP_VERSION}`;
+    if (!serverName.includes(APP_VERSION) && "caches" in window) {
+      const keys = await caches.keys();
+      for (const k of keys) await caches.delete(k);
+      el.textContent = `Nueva versión detectada (${serverName}). Recargando...`;
+      setTimeout(() => window.location.reload(), 700);
+      return;
+    }
+    el.textContent = `Al día · Local: Signal IA ${APP_VERSION} · Servidor: ${serverName}`;
+    if (btn) btn.classList.remove("update-ready");
   } catch (e) {
     el.textContent = `Local: Signal IA ${APP_VERSION} · Sin conexión.`;
   }
