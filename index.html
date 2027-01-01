@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v3.8 - Panel de Análisis</title>
+  <title>Signal IA v4.0 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v3.8</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v4.0</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -48,10 +48,21 @@
       </div>
 
 
-      <div class="window-bar">
-        <span id="windowStatusText">Vela activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
-        <span id="regimeBadge" class="regime-pill normal">Régimen: Normal</span>
-        <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
+      <div class="status-deck">
+        <div class="status-deck-top">
+          <div class="status-tile">
+            <span class="sd-label">⏱ VELA ACTIVA</span>
+            <span id="windowStatusText" class="sd-val">Cierre en <strong id="countdownDisplay">--:--</strong></span>
+          </div>
+          <div class="status-tile">
+            <span class="sd-label">🌡 RÉGIMEN</span>
+            <span id="regimeBadge" class="regime-pill normal">Normal</span>
+          </div>
+        </div>
+        <div class="status-deck-bottom">
+          <span class="sd-label">🎯 CONSENSO</span>
+          <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
+        </div>
       </div>
     </div>
 
@@ -128,8 +139,20 @@
           <input type="checkbox" id="qLearningToggle" checked onchange="toggleQLearning()" />
         </label>
       </div>
-      <div id="qSummaryText" class="q-summary">Contexto: -- · Pesos acotados [0.5, 1.5] · Exploración 8%</div>
+      <div id="qSummaryText" class="q-summary">Contexto: -- · Esperando primer análisis</div>
+      <div class="q-live-row">
+        <span id="qLiveDot" class="q-dot waiting"></span>
+        <span id="qLiveStateText" class="q-live-text">Esperando primer análisis</span>
+      </div>
+      <div id="qActivityBanner" class="q-activity-banner waiting">⏳ Necesita datos: realiza un análisis para detectar el régimen y esperar que se auto-verifiquen señales (ACERTADA/FALLADA).</div>
+      <div id="qNextActionText" class="q-next-action">Próximo ajuste: cuando una señal cierre, premiará (+1.0) o castigará (-1.5) a las estrategias alineadas.</div>
       <div id="qWeightsGrid" class="q-weights-grid"></div>
+      <div class="q-log-wrap">
+        <div class="q-log-title">REGISTRO DE APRENDIZAJE</div>
+        <div id="qActivityLog" class="q-activity-log">
+          <div class="q-log-empty">Aún no hay ajustes registrados. Cuando una señal se auto-verifique (ACERTADA/FALLADA), aquí verás qué estrategia subió o bajó su peso.</div>
+        </div>
+      </div>
       <div class="q-actions">
         <button class="btn-small" onclick="exportQMemory()">⬇ Exportar JSON</button>
         <button class="btn-small" onclick="triggerImportQMemory()">⬆ Importar JSON</button>
@@ -141,7 +164,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v3.8: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v4.0: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -205,7 +228,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v3.8 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v4.0 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>

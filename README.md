@@ -1,8 +1,7 @@
-# Signal IA v3.8 (PWA)
+# Signal IA v4.0 (PWA)
 
-- **Régimen de mercado automático:** Clasifica **Calmada**, **Normal** o **Caótica** según el rango verdadero (TR) reciente vs. base.
-- **Memoria Q-learning persistente:** Guarda valores Q, muestras y win/loss por contexto (`par|temporalidad|régimen`) en `localStorage`.
-- **Pesos acotados y castigo en fallos:** Multiplicadores en `[0.5, 1.5]`, recompensa `+1.0` en acierto y castigo `-1.5` en fallo.
-- **Exploración controlada (ε = 8%):** Permite probar estrategias castigadas cuando cambia el régimen.
-- **Respaldo y control:** Botones para **Exportar JSON**, **Importar JSON**, **Reset Q** y pausa/activación del aprendizaje.
-- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.8**.
+- **Distribución 2+1 más limpia:** Arriba van dos tarjetas iguales (`VELA ACTIVA` y `RÉGIMEN`) y abajo a lo ancho completo va la barra de `CONSENSO`.
+- **Monitor Q-Learning en vivo:**
+  - Indicador de estado con punto luminoso: **Analizando velas...** (azul), **Esperando datos / cierre** (ámbar), **Aprendiendo activamente** (verde) o **En pausa** (gris).
+  - Muestra cuántas señales verificadas y pendientes hay en el contexto actual, qué datos faltan y **qué ajuste hará** al cerrarse la siguiente señal.
+  - Mantiene el **Registro de aprendizaje** con cada cambio exacto de peso (`×1.00→×1.08`), aciertos (`+1.0`), fallos (`-1.5`) y exploraciones (`ε=8%`).

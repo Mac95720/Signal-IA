@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.8";
+const APP_VERSION = "v4.0";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -273,9 +273,9 @@ function startCountdown(intervalStr) {
     const s = remaining % 60;
     const formatted = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     if (remaining <= 12) {
-      statusTxt.innerHTML = `Vela por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
+      statusTxt.innerHTML = `Por cerrar · <strong id="countdownDisplay" style="color:#fcd34d">${formatted}</strong>`;
     } else {
-      statusTxt.innerHTML = `Vela activa · Cierre en <strong id="countdownDisplay">${formatted}</strong>`;
+      statusTxt.innerHTML = `Cierre en <strong id="countdownDisplay">${formatted}</strong>`;
     }
   };
   updateTick();
@@ -333,11 +333,12 @@ let lastContextKey = null;
 
 function createDefaultQMemory() {
   return {
-    version: "v3.8",
+    version: "v4.0",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
-    regimeStats: {}  // contextKey -> { wins, losses }
+    regimeStats: {},  // contextKey -> { wins, losses }
+    activityLog: []   // últimas acciones de aprendizaje para verificación visual
   };
 }
 
@@ -348,11 +349,12 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v3.8",
+      version: "v4.0",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
-      regimeStats: parsed.regimeStats || {}
+      regimeStats: parsed.regimeStats || {},
+      activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog.slice(0, 12) : []
     };
   } catch (e) {
     return createDefaultQMemory();
@@ -415,14 +417,23 @@ function updateRegimeBadge(regimeObj) {
   if (!el) return;
   const name = regimeObj ? regimeObj.name : "Normal";
   el.className = "regime-pill " + (name === "Caótica" ? "chaotic" : (name === "Calmada" ? "calm" : "normal"));
-  el.textContent = `Régimen: ${name}`;
+  el.textContent = `${name}`;
+}
+
+function pushQActivityLog(type, text) {
+  if (!Array.isArray(qMemory.activityLog)) qMemory.activityLog = [];
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  qMemory.activityLog.unshift({ type, time, text });
+  qMemory.activityLog = qMemory.activityLog.slice(0, 12);
 }
 
 function updateQLearningUI(ctxKey, exploredNames = []) {
   const toggle = document.getElementById("qLearningToggle");
   const statusLbl = document.getElementById("qLearningStatusLabel");
   const summaryEl = document.getElementById("qSummaryText");
+  const bannerEl = document.getElementById("qActivityBanner");
   const gridEl = document.getElementById("qWeightsGrid");
+  const logEl = document.getElementById("qActivityLog");
   if (!toggle || !summaryEl || !gridEl) return;
 
   toggle.checked = qLearningEnabled;
@@ -431,8 +442,43 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
   const activeKey = ctxKey || lastContextKey || `${document.getElementById("symbolSelect").value}|${document.getElementById("intervalSelect").value}|Normal`;
   ensureQContext(activeKey);
   const stats = qMemory.regimeStats[activeKey] || { wins: 0, losses: 0 };
+  const totalCtxSamples = stats.wins + stats.losses;
   const expText = exploredNames.length ? ` · Explorando: ${exploredNames.join(", ")}` : "";
   summaryEl.textContent = `${activeKey} · W:${stats.wins} / L:${stats.losses}${expText}`;
+
+  const liveDot = document.getElementById("qLiveDot");
+  const liveTxt = document.getElementById("qLiveStateText");
+  const nextEl = document.getElementById("qNextActionText");
+  const pendingCount = historyData.filter(i => i.status === "pending").length;
+  const ctxPending = historyData.filter(i => i.status === "pending" && `${i.symbol}|${i.interval}|${i.regime || "Normal"}` === activeKey).length;
+
+  if (bannerEl) {
+    if (!qLearningEnabled) {
+      if (liveDot) liveDot.className = "q-dot paused";
+      if (liveTxt) liveTxt.textContent = "Aprendizaje en pausa";
+      bannerEl.className = "q-activity-banner paused";
+      bannerEl.textContent = "⏸ Pesos fijados temporalmente en ×1.00. Activa el interruptor para que Q-learning vuelva a ajustar estrategias.";
+      if (nextEl) nextEl.textContent = "Próximo ajuste: detenido mientras esté en pausa.";
+    } else if (totalCtxSamples === 0) {
+      if (liveDot) liveDot.className = "q-dot waiting";
+      if (liveTxt) liveTxt.textContent = ctxPending > 0 ? `Esperando cierre de ${ctxPending} señal(es)` : "Necesita más datos para aprender";
+      bannerEl.className = "q-activity-banner waiting";
+      bannerEl.textContent = `⏳ 0 señales auto-verificadas en ${activeKey}. ${ctxPending > 0 ? `Hay ${ctxPending} pendiente(s) esperando la vela siguiente.` : "Genera señales y espera a que cierren para calcular el primer ajuste."}`;
+      if (nextEl) nextEl.textContent = "Qué hará al recibir el resultado: si acierta sube el peso (+1.0) y si falla castiga (-1.5) a las estrategias alineadas.";
+    } else {
+      const diffs = STRATEGY_NAMES.map(name => ({
+        name,
+        w: qToWeight(qMemory.tables[activeKey][name] || 0)
+      }));
+      const top = diffs.slice().sort((a, b) => b.w - a.w)[0];
+      const low = diffs.slice().sort((a, b) => a.w - b.w)[0];
+      if (liveDot) liveDot.className = "q-dot learning";
+      if (liveTxt) liveTxt.textContent = `Aprendiendo activamente (${totalCtxSamples} verificadas${pendingCount ? ` · ${pendingCount} pend.` : ""})`;
+      bannerEl.className = "q-activity-banner learning";
+      bannerEl.textContent = `✅ Pesos ajustados en ${activeKey}. Más confiable: ${top.name} (×${top.w.toFixed(2)}) · Más castigada: ${low.name} (×${low.w.toFixed(2)}).${expText}`;
+      if (nextEl) nextEl.textContent = `Próximo ajuste: al cerrar ${pendingCount || "la próxima"} señal(es), recalculará Q con α=0.22 y exploración ε=8%.`;
+    }
+  }
 
   gridEl.innerHTML = STRATEGY_NAMES.map(name => {
     const qVal = qMemory.tables[activeKey][name] || 0;
@@ -445,6 +491,17 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
       </div>
     `;
   }).join("");
+
+  if (logEl) {
+    const items = Array.isArray(qMemory.activityLog) ? qMemory.activityLog : [];
+    if (!items.length) {
+      logEl.innerHTML = `<div class="q-log-empty">Aún no hay ajustes registrados. Cuando una señal se auto-verifique (ACERTADA/FALLADA), aquí verás qué estrategia subió o bajó su peso.</div>`;
+    } else {
+      logEl.innerHTML = items.map(it =>
+        `<div class="q-log-item ${it.type || ""}"><strong>${it.time}</strong> · ${it.text}</div>`
+      ).join("");
+    }
+  }
 }
 
 function updateQFromOutcome(item, won) {
@@ -459,16 +516,23 @@ function updateQFromOutcome(item, won) {
     ? item.alignedStrategies
     : STRATEGY_NAMES;
 
+  const changes = [];
   aligned.forEach(name => {
     const oldQ = qMemory.tables[ctxKey][name] || 0;
+    const oldW = qToWeight(oldQ);
     const target = reward + Q_GAMMA * maxNextQ;
     const newQ = Math.max(-3.0, Math.min(3.0, oldQ + Q_ALPHA * (target - oldQ)));
+    const newW = qToWeight(newQ);
     qMemory.tables[ctxKey][name] = newQ;
     qMemory.counts[ctxKey][name] = (qMemory.counts[ctxKey][name] || 0) + 1;
+    changes.push(`${name} ×${oldW.toFixed(2)}→×${newW.toFixed(2)}`);
   });
 
   if (won) qMemory.regimeStats[ctxKey].wins += 1;
   else qMemory.regimeStats[ctxKey].losses += 1;
+
+  const outcomeLbl = won ? "ACERTADA (+1.0)" : "FALLADA (-1.5)";
+  pushQActivityLog(won ? "win" : "loss", `${outcomeLbl} en ${ctxKey}: ${changes.join(", ")}`);
 
   saveQMemory();
   updateQLearningUI(ctxKey);
@@ -485,7 +549,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v3.8-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.0-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -503,7 +567,7 @@ function importQMemory(event) {
       const parsed = JSON.parse(reader.result);
       if (!parsed || typeof parsed.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v3.8",
+        version: "v4.0",
         updatedAt: new Date().toISOString(),
         tables: parsed.tables || {},
         counts: parsed.counts || {},
@@ -618,6 +682,7 @@ function evaluateEngine(candles, meta = {}) {
     if (qLearningEnabled && weight <= 0.72 && Math.random() < Q_EPSILON) {
       weight = 1.0;
       exploredNames.push(s.name);
+      pushQActivityLog("explore", `Exploración ε=8% en ${ctxKey}: probando ${s.name} temporalmente con peso ×1.00.`);
     }
     s.qWeight = weight;
     if (s.vote.dir === "Alza") weightedUp += weight;
@@ -682,6 +747,10 @@ async function runAnalysis() {
   const btn = document.getElementById("analyzeBtn");
   btn.disabled = true;
   btn.textContent = "⏳ Analizando...";
+  const qDot = document.getElementById("qLiveDot");
+  const qTxt = document.getElementById("qLiveStateText");
+  if (qDot && qLearningEnabled) qDot.className = "q-dot analyzing";
+  if (qTxt && qLearningEnabled) qTxt.textContent = "Analizando velas, régimen y pesos Q...";
 
   try {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=45&apikey=${encodeURIComponent(apiKey)}`;

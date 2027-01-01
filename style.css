@@ -665,3 +665,220 @@ input:checked + .slider:before { transform: translateX(20px); }
   border-color: rgba(239, 68, 68, 0.45);
   color: #fca5a5;
 }
+
+/* v3.9: Distribución ordenada Vela activa / Régimen / Consenso */
+.window-bar-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 1.2fr;
+  gap: 8px;
+  align-items: stretch;
+  background: rgba(15, 34, 41, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.wb-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.wb-left {
+  align-items: flex-start;
+  text-align: left;
+  border-right: 1px solid rgba(24, 61, 71, 0.85);
+  padding-right: 8px;
+}
+.wb-center {
+  align-items: center;
+  text-align: center;
+  border-right: 1px solid rgba(24, 61, 71, 0.85);
+  padding-right: 8px;
+}
+.wb-right {
+  align-items: flex-end;
+  text-align: right;
+}
+.wb-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+}
+.wb-val {
+  font-size: 0.82rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.window-bar-grid .regime-pill,
+.window-bar-grid .consensus-banner {
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 400px) {
+  .window-bar-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wb-right {
+    grid-column: 1 / -1;
+    align-items: center;
+    border-top: 1px solid rgba(24, 61, 71, 0.85);
+    padding-top: 6px;
+  }
+  .wb-center {
+    border-right: none;
+    padding-right: 0;
+  }
+}
+
+/* v3.9: Banner dinámico y registro de actividad Q-Learning */
+.q-activity-banner {
+  font-size: 0.79rem;
+  line-height: 1.38;
+  padding: 8px 10px;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  background: rgba(15, 34, 41, 0.85);
+  color: #d6e9e6;
+}
+.q-activity-banner.waiting {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+}
+.q-activity-banner.learning {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
+}
+.q-activity-banner.paused {
+  border-color: rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.55);
+  color: #cbd5e1;
+}
+.q-log-wrap {
+  margin-top: 8px;
+  margin-bottom: 8px;
+  background: rgba(6, 14, 18, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 9px;
+}
+.q-log-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.q-activity-log {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.q-log-item {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: #d6e9e6;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(15, 34, 41, 0.7);
+  border-left: 3px solid var(--teal);
+}
+.q-log-item.win { border-left-color: var(--green); }
+.q-log-item.loss { border-left-color: var(--red); }
+.q-log-item.explore { border-left-color: var(--amber); }
+.q-log-empty {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* v4.0: Reorganización 2+1 de Vela activa / Régimen / Consenso */
+.status-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.status-deck-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.status-tile {
+  background: rgba(15, 34, 41, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+.status-deck-bottom {
+  background: rgba(15, 34, 41, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sd-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+}
+.sd-val {
+  font-size: 0.85rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* v4.0: Indicador en vivo de Q-Learning */
+.q-live-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.q-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.q-dot.waiting { background: #f59e0b; }
+.q-dot.analyzing { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.8); }
+.q-dot.learning { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.8); }
+.q-dot.paused { background: #94a3b8; }
+.q-live-text {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.q-next-action {
+  font-size: 0.74rem;
+  color: #9dd6d1;
+  background: rgba(6, 14, 18, 0.5);
+  border: 1px dashed rgba(20, 184, 166, 0.35);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}

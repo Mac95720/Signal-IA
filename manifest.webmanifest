@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v3.8",
-  "short_name": "Signal IA v3.8",
-  "description": "Motor adaptativo Q-learning por régimen (Calmada/Normal/Caótica), pesos acotados, exploración y respaldo JSON.",
+  "name": "Signal IA v4.0",
+  "short_name": "Signal IA v4.0",
+  "description": "Distribución 2+1 de Vela/Régimen/Consenso y monitor Q-learning en vivo con estado de análisis y próximos ajustes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
