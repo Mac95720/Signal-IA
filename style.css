@@ -986,7 +986,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   border-color: rgba(20, 184, 166, 0.75);
 }
 
-/* v4.4: Estado de norma consolidada / prueba controlada */
+/* v4.5: Estado de norma consolidada / prueba controlada */
 .q-norm-badge {
   font-size: 0.68rem;
   font-weight: 800;
@@ -998,3 +998,20 @@ input:checked + .slider:before { transform: translateX(20px); }
 .q-norm-badge.learning { color: #cbd5e1; background: rgba(30, 53, 61, 0.85); }
 .q-norm-badge.trial { color: #fde68a; background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.55); }
 .q-norm-badge.locked { color: #6ee7b7; background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.65); }
+
+/* v4.5: Estados honestos de auto-ajuste de estrategias */
+.q-sug-badge.applied {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.65);
+}
+.q-sug-badge.scheduled {
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+.q-sug-badge.code_required {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.65);
+}

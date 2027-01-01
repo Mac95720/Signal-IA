@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.4";
+const APP_VERSION = "v4.5";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -34,7 +34,7 @@ window.onload = () => {
     setApiStatus("warn", "API guardada");
   }
   const savedConsensus = localStorage.getItem("signal_consensus");
-  if (savedConsensus && ["3", "4", "5"].includes(savedConsensus)) {
+  if (savedConsensus && ["3", "4", "5", "6"].includes(savedConsensus)) {
     document.getElementById("consensusSelect").value = savedConsensus;
   }
   updateMarketBadge();
@@ -138,7 +138,7 @@ function updateMarketBadge() {
 function getRequiredConsensus() {
   const el = document.getElementById("consensusSelect");
   const val = parseInt(el ? el.value : "4", 10);
-  return [3, 4, 5].includes(val) ? val : 4;
+  return [3, 4, 5, 6].includes(val) ? val : 4;
 }
 
 function onConsensusChange() {
@@ -337,7 +337,7 @@ let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
-const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v44";
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v45";
 function loadEnabledStrategies() {
   try {
     const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
@@ -400,7 +400,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.4",
+    version: "v4.5",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -416,7 +416,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.4",
+      version: "v4.5",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -496,6 +496,46 @@ function pushQActivityLog(type, text) {
 
 
 function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
+  const norm = ensureNorm(activeKey);
+  const stats = (qMemory.regimeStats && qMemory.regimeStats[activeKey]) || { wins: 0, losses: 0 };
+  const totalCtx = stats.wins + stats.losses;
+  const winRate = totalCtx > 0 ? stats.wins / totalCtx : 0;
+  const regimeName = (engineMeta && engineMeta.regime && engineMeta.regime.name) || (activeKey.split("|")[2] || "Normal");
+
+  if (norm.status === "trial" && norm.trial) {
+    const done = norm.trial.wins + norm.trial.losses;
+    return {
+      mode: "scheduled",
+      badge: `En prueba ${done}/${norm.trial.target}`,
+      text: `Auto-ajuste en validación en ${activeKey}: consenso ${getRequiredConsensus()}/6 y pesos Q activos. Se consolidará como norma o hará rollback al cerrar ${norm.trial.target} señales.`
+    };
+  }
+
+  if (norm.status === "locked" && norm.consensusHardened) {
+    return {
+      mode: "applied",
+      badge: "Auto-ajuste aplicado",
+      text: `Norma aplicada en ${activeKey}: consenso endurecido a ${norm.normConsensus || getRequiredConsensus()}/6 (base ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales).`
+    };
+  }
+
+  if (totalCtx >= 10 && winRate < 0.48) {
+    const candidate = regimeName === "Caótica"
+      ? "Filtro ATR / Volatilidad (evitar entradas en picos)"
+      : (regimeName === "Calmada"
+        ? "Ruptura de Rango / Bollinger Squeeze"
+        : "Filtro de Volumen / Vela de Rechazo (Wick Ratio)");
+    const req = getRequiredConsensus();
+    const note = req < 5
+      ? `Ya endurecí el consenso a ${Math.min(6, req + 1)}/6 en prueba; el motor no puede programar "${candidate}" solo.`
+      : `El motor no puede programar "${candidate}" solo; mantiene consenso ${req}/6 y castigo Q en fallos.`;
+    return {
+      mode: "code_required",
+      badge: "Requiere código",
+      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. ${note}`
+    };
+  }
+
   const countsCtx = (qMemory.counts && qMemory.counts[activeKey]) || {};
   const tablesCtx = (qMemory.tables && qMemory.tables[activeKey]) || {};
   const stats = (qMemory.regimeStats && qMemory.regimeStats[activeKey]) || { wins: 0, losses: 0 };
@@ -648,8 +688,8 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
 }
 
 
-const Q_NORM_STORAGE_KEY = "signal_q_norms_v44";
-const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v44";
+const Q_NORM_STORAGE_KEY = "signal_q_norms_v45";
+const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v45";
 const MIN_TRIALS_FOR_NORM = 12;
 let qAutoAdjustEnabled = localStorage.getItem(Q_AUTO_ADJUST_KEY) !== "false";
 let qNorms = loadQNorms();
@@ -682,7 +722,7 @@ function applySavedNormIfAny(ctxKey) {
   if (norm.status === "locked" && norm.normEnabled) {
     enabledStrategies = { ...enabledStrategies, ...norm.normEnabled };
     localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
-    if (norm.normConsensus && ["3", "4", "6"].includes(String(norm.normConsensus))) {
+    if (norm.normConsensus && ["3", "4", "5", "6"].includes(String(norm.normConsensus))) {
       const sel = document.getElementById("consensusSelect");
       if (sel) sel.value = String(norm.normConsensus);
       localStorage.setItem("signal_consensus", String(norm.normConsensus));
@@ -813,7 +853,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.4-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.5-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -832,7 +872,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.4",
+        version: "v4.5",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
@@ -860,6 +900,39 @@ function resetQMemory() {
   updatePWAStatus("Memoria Q reiniciada.");
 }
 
+
+
+// v4.5: Filtros auxiliares ya programados (evaluados en sombra / modo prueba)
+function computeShadowFilters(candles) {
+  const closes = candles.map(c => parseFloat(c.close));
+  const opens = candles.map(c => parseFloat(c.open));
+  const highs = candles.map(c => parseFloat(c.high));
+  const lows = candles.map(c => parseFloat(c.low));
+  const lastC = closes[closes.length - 1];
+  const lastO = opens[opens.length - 1];
+  const lastH = highs[highs.length - 1];
+  const lastL = lows[lows.length - 1];
+  const body = Math.max(1e-9, Math.abs(lastC - lastO));
+  const upperWick = Math.max(0, lastH - Math.max(lastC, lastO));
+  const lowerWick = Math.max(0, Math.min(lastC, lastO) - lastL);
+  const wickRatioPass = (lastC > lastO && lowerWick >= body * 1.1) || (lastC < lastO && upperWick >= body * 1.1);
+
+  const trs = [];
+  for (let i = 1; i < candles.length; i++) {
+    const h = highs[i], l = lows[i], pc = closes[i - 1];
+    trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+  }
+  const atrRecent = trs.slice(-6).reduce((a, b) => a + b, 0) / Math.max(1, trs.slice(-6).length);
+  const atrBase = trs.slice(-20).reduce((a, b) => a + b, 0) / Math.max(1, trs.slice(-20).length);
+  const atrSpike = atrBase > 0 ? atrRecent / atrBase >= 1.45 : false;
+
+  const slice20 = closes.slice(-20);
+  const mean20 = slice20.reduce((a, b) => a + b, 0) / Math.max(1, slice20.length);
+  const std20 = Math.sqrt(slice20.reduce((acc, v) => acc + Math.pow(v - mean20, 2), 0) / Math.max(1, slice20.length));
+  const squeezeActive = mean20 > 0 ? (std20 / mean20) < 0.0008 : false;
+
+  return { wickRatioPass, atrSpike, squeezeActive };
+}
 
 function evaluateEngine(candles, meta = {}) {
   const closes = candles.map(c => parseFloat(c.close));
@@ -951,6 +1024,7 @@ function evaluateEngine(candles, meta = {}) {
   ];
 
   const regime = meta.regime || { name: "Normal", label: "Normal", ratio: 1.0 };
+  const shadow = computeShadowFilters(candles);
   const ctxKey = getContextKey(meta.symbol || "EUR/USD", meta.interval || "1min", regime.name);
   ensureQContext(ctxKey);
 
@@ -987,7 +1061,8 @@ function evaluateEngine(candles, meta = {}) {
       ? `CONSENSO ${downStrats}/${activeTotal} CAÍDA`
       : `SIN CONSENSO · META ${reqConsensus}/${activeTotal}`);
 
-  const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)}.`;
+  const shadowTag = `Wick:${shadow.wickRatioPass ? 'OK' : 'NO'}/ATR:${shadow.atrSpike ? 'ALTO' : 'OK'}/Sqz:${shadow.squeezeActive ? 'SI' : 'NO'}`;
+  const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)} · Sombra[${shadowTag}].`;
 
   return { strategies, upStrats, downStrats, activeTotal, weightedUp, weightedDown, finalDir, reqConsensus, consensusLabel, justification, lastC, regime, ctxKey, exploredNames };
 }

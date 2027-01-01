@@ -1,5 +1,5 @@
-# Signal IA v4.4 (PWA)
+# Signal IA v4.5 (PWA)
 
-- **Auto-ajuste seguro con normas (`qNorms`):** Prueba cambios de roster en ventanas de 12 señales cerradas por contexto (`par|temporalidad|régimen`), hace rollback con enfriamiento de 6h si empeora y fija como norma las configuraciones estables.
-- **Sugerencias de alta manual:** Las propuestas de agregar estrategias nuevas permanecen como aviso para implementarlas manualmente.
-- **Control de norma:** Botón **🔓 Norma** para desbloquear el contexto actual y re-evaluar, además de exportación/importación JSON conjunta.
+- **Auto-ajuste real y honesto:** Si la efectividad baja de 48% con ≥15 señales, endurece el consenso (p. ej. 4/6 → 5/6) en prueba de 12 señales con rollback automático y enfriamiento de 6h.
+- **Filtros en sombra ya integrados:** Calcula `Wick Ratio`, `ATR Spike` y `Bollinger Squeeze` en cada análisis y los muestra en la justificación.
+- **Estados claros en la tarjeta:** Distingue `Auto-ajuste aplicado`, `En prueba N/12` y `Requiere código` (cuando una estrategia nueva aún no existe en el código).

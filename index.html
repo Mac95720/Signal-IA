@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v4.4 - Panel de Análisis</title>
+  <title>Signal IA v4.5 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v4.4</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v4.5</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -101,6 +101,7 @@
         <select id="consensusSelect" onchange="onConsensusChange()">
           <option value="3">3 de 6 (Estándar)</option>
           <option value="4" selected>4 de 6 (Estricto)</option>
+          <option value="5">5 de 6 (Muy estricto)</option>
           <option value="6">6 de 6 (Full consenso)</option>
         </select>
       </div>
@@ -178,7 +179,7 @@
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v4.4: requiere consenso fuerte (≥ 4/6 estrategias) con Confluencia MT (EMA50 + RSI14) y Q-learning.
+        Filtro estricto v4.5: requiere consenso fuerte (≥ 4/6 estrategias) con Confluencia MT (EMA50 + RSI14) y Q-learning.
       </div>
     </div>
 
@@ -242,7 +243,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v4.4 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v4.5 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>
