@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.7";
+const APP_VERSION = "v3.8";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -42,6 +42,7 @@ window.onload = () => {
   startCountdown(document.getElementById("intervalSelect").value);
   renderAssetsGrid("all");
   renderHistory();
+  updateQLearningUI();
   updatePWAStatus();
   setTimeout(() => { isInitialBoot = false; }, 300);
 
@@ -317,7 +318,217 @@ function voteFromScore(up, down, total) {
   return { dir: "sin señal", count: Math.max(up, down) };
 }
 
-function evaluateEngine(candles) {
+const Q_STORAGE_KEY = "signal_q_memory_v38";
+const Q_LEARNING_ENABLED_KEY = "signal_q_enabled_v38";
+const Q_ALPHA = 0.22;
+const Q_GAMMA = 0.55;
+const Q_EPSILON = 0.08;
+const Q_WEIGHT_MIN = 0.5;
+const Q_WEIGHT_MAX = 1.5;
+const STRATEGY_NAMES = ["Tendencia", "Reversión", "Canales", "Momentum", "Estructura"];
+
+let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
+let qMemory = loadQMemory();
+let lastContextKey = null;
+
+function createDefaultQMemory() {
+  return {
+    version: "v3.8",
+    updatedAt: new Date().toISOString(),
+    tables: {},      // contextKey -> { stratName: qValue }
+    counts: {},      // contextKey -> { stratName: sampleCount }
+    regimeStats: {}  // contextKey -> { wins, losses }
+  };
+}
+
+function loadQMemory() {
+  try {
+    const raw = localStorage.getItem(Q_STORAGE_KEY);
+    if (!raw) return createDefaultQMemory();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
+    return {
+      version: "v3.8",
+      updatedAt: parsed.updatedAt || new Date().toISOString(),
+      tables: parsed.tables || {},
+      counts: parsed.counts || {},
+      regimeStats: parsed.regimeStats || {}
+    };
+  } catch (e) {
+    return createDefaultQMemory();
+  }
+}
+
+function saveQMemory() {
+  qMemory.updatedAt = new Date().toISOString();
+  localStorage.setItem(Q_STORAGE_KEY, JSON.stringify(qMemory));
+}
+
+function getContextKey(symbol, interval, regime) {
+  return `${symbol}|${interval}|${regime || "Normal"}`;
+}
+
+function ensureQContext(ctxKey) {
+  if (!qMemory.tables[ctxKey]) {
+    qMemory.tables[ctxKey] = {};
+    STRATEGY_NAMES.forEach(n => { qMemory.tables[ctxKey][n] = 0; });
+  }
+  if (!qMemory.counts[ctxKey]) {
+    qMemory.counts[ctxKey] = {};
+    STRATEGY_NAMES.forEach(n => { qMemory.counts[ctxKey][n] = 0; });
+  }
+  if (!qMemory.regimeStats[ctxKey]) {
+    qMemory.regimeStats[ctxKey] = { wins: 0, losses: 0 };
+  }
+}
+
+function qToWeight(qVal) {
+  const mapped = 1.0 + Math.tanh(qVal * 0.5) * 0.5;
+  return Math.max(Q_WEIGHT_MIN, Math.min(Q_WEIGHT_MAX, mapped));
+}
+
+function detectMarketRegime(candles) {
+  if (!candles || candles.length < 16) {
+    return { name: "Normal", label: "Normal", ratio: 1.0 };
+  }
+  const slice = candles.slice(-20);
+  const trs = [];
+  for (let i = 1; i < slice.length; i++) {
+    const h = parseFloat(slice[i].high);
+    const l = parseFloat(slice[i].low);
+    const pc = parseFloat(slice[i - 1].close);
+    const tr = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+    if (!Number.isNaN(tr)) trs.push(tr);
+  }
+  if (!trs.length) return { name: "Normal", label: "Normal", ratio: 1.0 };
+  const recent = trs.slice(-6).reduce((a, b) => a + b, 0) / Math.min(6, trs.length);
+  const baseline = trs.reduce((a, b) => a + b, 0) / trs.length || 1;
+  const ratio = recent / baseline;
+
+  if (ratio >= 1.38) return { name: "Caótica", label: "Caótica", ratio };
+  if (ratio <= 0.72) return { name: "Calmada", label: "Calmada", ratio };
+  return { name: "Normal", label: "Normal", ratio };
+}
+
+function updateRegimeBadge(regimeObj) {
+  const el = document.getElementById("regimeBadge");
+  if (!el) return;
+  const name = regimeObj ? regimeObj.name : "Normal";
+  el.className = "regime-pill " + (name === "Caótica" ? "chaotic" : (name === "Calmada" ? "calm" : "normal"));
+  el.textContent = `Régimen: ${name}`;
+}
+
+function updateQLearningUI(ctxKey, exploredNames = []) {
+  const toggle = document.getElementById("qLearningToggle");
+  const statusLbl = document.getElementById("qLearningStatusLabel");
+  const summaryEl = document.getElementById("qSummaryText");
+  const gridEl = document.getElementById("qWeightsGrid");
+  if (!toggle || !summaryEl || !gridEl) return;
+
+  toggle.checked = qLearningEnabled;
+  if (statusLbl) statusLbl.textContent = qLearningEnabled ? "Activa" : "Pausada";
+
+  const activeKey = ctxKey || lastContextKey || `${document.getElementById("symbolSelect").value}|${document.getElementById("intervalSelect").value}|Normal`;
+  ensureQContext(activeKey);
+  const stats = qMemory.regimeStats[activeKey] || { wins: 0, losses: 0 };
+  const expText = exploredNames.length ? ` · Explorando: ${exploredNames.join(", ")}` : "";
+  summaryEl.textContent = `${activeKey} · W:${stats.wins} / L:${stats.losses}${expText}`;
+
+  gridEl.innerHTML = STRATEGY_NAMES.map(name => {
+    const qVal = qMemory.tables[activeKey][name] || 0;
+    const samples = qMemory.counts[activeKey][name] || 0;
+    const w = qLearningEnabled ? qToWeight(qVal) : 1.0;
+    return `
+      <div class="q-weight-chip">
+        <span><strong>${name}</strong> <span class="muted-small">(${samples})</span></span>
+        <span class="${w >= 1.05 ? "up-text" : (w <= 0.92 ? "down-text" : "teal-text")}">×${w.toFixed(2)}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function updateQFromOutcome(item, won) {
+  const ctxKey = getContextKey(item.symbol, item.interval, item.regime || "Normal");
+  ensureQContext(ctxKey);
+  const reward = won ? 1.0 : -1.5; // castigo mayor en fallos para corregir rápido
+  const nextCtxKey = lastContextKey || ctxKey;
+  ensureQContext(nextCtxKey);
+  const maxNextQ = Math.max(...STRATEGY_NAMES.map(n => qMemory.tables[nextCtxKey][n] || 0));
+
+  const aligned = Array.isArray(item.alignedStrategies) && item.alignedStrategies.length
+    ? item.alignedStrategies
+    : STRATEGY_NAMES;
+
+  aligned.forEach(name => {
+    const oldQ = qMemory.tables[ctxKey][name] || 0;
+    const target = reward + Q_GAMMA * maxNextQ;
+    const newQ = Math.max(-3.0, Math.min(3.0, oldQ + Q_ALPHA * (target - oldQ)));
+    qMemory.tables[ctxKey][name] = newQ;
+    qMemory.counts[ctxKey][name] = (qMemory.counts[ctxKey][name] || 0) + 1;
+  });
+
+  if (won) qMemory.regimeStats[ctxKey].wins += 1;
+  else qMemory.regimeStats[ctxKey].losses += 1;
+
+  saveQMemory();
+  updateQLearningUI(ctxKey);
+}
+
+function toggleQLearning() {
+  qLearningEnabled = document.getElementById("qLearningToggle").checked;
+  localStorage.setItem(Q_LEARNING_ENABLED_KEY, String(qLearningEnabled));
+  updateQLearningUI(lastContextKey);
+}
+
+function exportQMemory() {
+  const blob = new Blob([JSON.stringify(qMemory, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `signal-ia-v3.8-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function triggerImportQMemory() {
+  document.getElementById("qImportInput").click();
+}
+
+function importQMemory(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || typeof parsed.tables !== "object") throw new Error("Formato inválido");
+      qMemory = {
+        version: "v3.8",
+        updatedAt: new Date().toISOString(),
+        tables: parsed.tables || {},
+        counts: parsed.counts || {},
+        regimeStats: parsed.regimeStats || {}
+      };
+      saveQMemory();
+      updateQLearningUI(lastContextKey);
+      updatePWAStatus("Memoria Q importada.");
+    } catch (e) {
+      updatePWAStatus("Error al importar JSON de memoria Q.");
+    }
+    event.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+function resetQMemory() {
+  qMemory = createDefaultQMemory();
+  saveQMemory();
+  updateQLearningUI(lastContextKey);
+  updatePWAStatus("Memoria Q reiniciada.");
+}
+
+
+function evaluateEngine(candles, meta = {}) {
   const closes = candles.map(c => parseFloat(c.close));
   const opens = candles.map(c => parseFloat(c.open));
   const highs = candles.map(c => parseFloat(c.high));
@@ -394,12 +605,31 @@ function evaluateEngine(candles) {
     { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` }
   ];
 
+  const regime = meta.regime || { name: "Normal", label: "Normal", ratio: 1.0 };
+  const ctxKey = getContextKey(meta.symbol || "EUR/USD", meta.interval || "1min", regime.name);
+  ensureQContext(ctxKey);
+
+  const exploredNames = [];
+  let weightedUp = 0;
+  let weightedDown = 0;
+  strategies.forEach(s => {
+    const qVal = qMemory.tables[ctxKey][s.name] || 0;
+    let weight = qLearningEnabled ? qToWeight(qVal) : 1.0;
+    if (qLearningEnabled && weight <= 0.72 && Math.random() < Q_EPSILON) {
+      weight = 1.0;
+      exploredNames.push(s.name);
+    }
+    s.qWeight = weight;
+    if (s.vote.dir === "Alza") weightedUp += weight;
+    else if (s.vote.dir === "Caída") weightedDown += weight;
+  });
+
   const reqConsensus = getRequiredConsensus();
   const upStrats = strategies.filter(s => s.vote.dir === "Alza").length;
   const downStrats = strategies.filter(s => s.vote.dir === "Caída").length;
   let finalDir = "NEUTRAL";
-  if (upStrats >= reqConsensus && upStrats > downStrats) finalDir = "ALZA";
-  else if (downStrats >= reqConsensus && downStrats > upStrats) finalDir = "CAÍDA";
+  if (upStrats >= reqConsensus && weightedUp > weightedDown) finalDir = "ALZA";
+  else if (downStrats >= reqConsensus && weightedDown > weightedUp) finalDir = "CAÍDA";
 
   const consensusLabel = finalDir === "ALZA"
     ? `CONSENSO ${upStrats}/5 ALZA`
@@ -407,9 +637,9 @@ function evaluateEngine(candles) {
       ? `CONSENSO ${downStrats}/5 CAÍDA`
       : `SIN CONSENSO · META ${reqConsensus}/5`);
 
-  const justification = `${consensusLabel}. ${upStrats} Alza, ${downStrats} Caída, ${strategies.filter(s => s.vote.dir === "sin señal").length} sin señal · RSI(7)=${rsi7.toFixed(1)}.`;
+  const justification = `${consensusLabel} · Régimen ${regime.name} (${regime.ratio.toFixed(2)}x) · Peso Q ${weightedUp.toFixed(2)}↑/${weightedDown.toFixed(2)}↓ · RSI(7)=${rsi7.toFixed(1)}.`;
 
-  return { strategies, upStrats, downStrats, finalDir, reqConsensus, consensusLabel, justification, lastC };
+  return { strategies, upStrats, downStrats, weightedUp, weightedDown, finalDir, reqConsensus, consensusLabel, justification, lastC, regime, ctxKey, exploredNames };
 }
 
 // Auto-chequeo de señales pendientes del mismo par/temporalidad usando la vela nueva
@@ -424,7 +654,9 @@ function autoVerifyPending(symbol, interval, candles) {
       if (!Number.isNaN(nextClose) && !Number.isNaN(entry) && nextClose !== entry) {
         const won = (item.dir === "ALZA" && nextClose > entry) || (item.dir === "CAÍDA" && nextClose < entry);
         changed = true;
-        return { ...item, status: won ? "win" : "loss", resolvedPrice: formatPrice(symbol, nextClose), autoVerified: true };
+        const updated = { ...item, status: won ? "win" : "loss", resolvedPrice: formatPrice(symbol, nextClose), autoVerified: true };
+        updateQFromOutcome(updated, won);
+        return updated;
       }
     }
     return item;
@@ -467,8 +699,12 @@ async function runAnalysis() {
     // 1. Auto-verificar señales anteriores de este par/plazo
     autoVerifyPending(symbol, interval, candles);
 
-    // 2. Evaluar señal actual
-    const engine = evaluateEngine(candles);
+    // 2. Detectar régimen y evaluar señal actual con Q-learning
+    const regime = detectMarketRegime(candles);
+    updateRegimeBadge(regime);
+    const engine = evaluateEngine(candles, { symbol, interval, regime });
+    lastContextKey = engine.ctxKey;
+    updateQLearningUI(engine.ctxKey, engine.exploredNames);
     const formattedPrice = formatPrice(symbol, engine.lastC);
 
     const trendStrat = engine.strategies.find(s => s.name === "Tendencia");
@@ -519,10 +755,11 @@ async function runAnalysis() {
       const pct = Math.round((s.vote.count / s.total) * 100);
       const cls = s.vote.dir === "Alza" ? "up" : (s.vote.dir === "Caída" ? "down" : "neutral");
       const icon = s.vote.dir === "Alza" ? "Alza ↑" : (s.vote.dir === "Caída" ? "Caída ↓" : "sin señal");
+      const qTag = typeof s.qWeight === "number" ? ` · Q×${s.qWeight.toFixed(2)}` : "";
       return `
         <div class="strat-item">
           <div class="strat-row-top">
-            <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%</span></div>
+            <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%${qTag}</span></div>
             <span class="pill ${cls}">${icon}</span>
           </div>
           <div class="strat-detail">${s.detail}</div>
@@ -545,12 +782,17 @@ async function runAnalysis() {
         rawPrice: engine.lastC,
         price: formattedPrice,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        regime: engine.regime.name,
+        alignedStrategies: engine.strategies
+          .filter(s => (engine.finalDir === "ALZA" && s.vote.dir === "Alza") || (engine.finalDir === "CAÍDA" && s.vote.dir === "Caída"))
+          .map(s => s.name),
         status: "pending",
         autoVerified: false
       });
       persistHistory();
     }
     renderHistory();
+  updateQLearningUI();
   updatePWAStatus();
   } catch (err) {
     document.getElementById("signalSub").textContent = err.message;
@@ -604,6 +846,7 @@ function clearHistory() {
   historyData = [];
   localStorage.removeItem("signal_history");
   renderHistory();
+  updateQLearningUI();
   updatePWAStatus();
 }
 

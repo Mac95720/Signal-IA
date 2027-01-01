@@ -1,7 +1,8 @@
-# Signal IA v3.7 (PWA)
+# Signal IA v3.8 (PWA)
 
-- **Corrección crítica:** Se corrigió el error `ReferenceError: Cannot access 'trendDir' before initialization` en `app.js` que impedía actualizar las estrategias y la señal.
-- **RSI en modo normal:** Confirmado sin exigencia obligatoria; el consenso depende únicamente de la meta elegida (3/5, 4/5 o 5/5).
-- **Textos y CSS limpios:** Justificación inicial actualizada al modo normal y estilos residuales de `rsi-force-alert` eliminados.
-- **Auto dinámico:** 10s en 1min, 30s en 5min y 60s en 15min.
-- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.7**.
+- **Régimen de mercado automático:** Clasifica **Calmada**, **Normal** o **Caótica** según el rango verdadero (TR) reciente vs. base.
+- **Memoria Q-learning persistente:** Guarda valores Q, muestras y win/loss por contexto (`par|temporalidad|régimen`) en `localStorage`.
+- **Pesos acotados y castigo en fallos:** Multiplicadores en `[0.5, 1.5]`, recompensa `+1.0` en acierto y castigo `-1.5` en fallo.
+- **Exploración controlada (ε = 8%):** Permite probar estrategias castigadas cuando cambia el régimen.
+- **Respaldo y control:** Botones para **Exportar JSON**, **Importar JSON**, **Reset Q** y pausa/activación del aprendizaje.
+- Íconos `icon-192.png` e `icon-512.png` actualizados a **v3.8**.

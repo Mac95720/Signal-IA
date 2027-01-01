@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v3.7",
-  "short_name": "Signal IA v3.7",
-  "description": "Corrección de actualización de estrategias (bug TDZ trendDir), RSI en modo normal sin exigencia y Auto dinámico.",
+  "name": "Signal IA v3.8",
+  "short_name": "Signal IA v3.8",
+  "description": "Motor adaptativo Q-learning por régimen (Calmada/Normal/Caótica), pesos acotados, exploración y respaldo JSON.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

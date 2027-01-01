@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060e12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Signal IA v3.7 - Panel de Análisis</title>
+  <title>Signal IA v3.8 - Panel de Análisis</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,7 +14,7 @@
 
   <header class="app-header">
     <div class="brand-row">
-      <div class="logo">SIGNAL <span class="badge">IA v3.7</span></div>
+      <div class="logo">SIGNAL <span class="badge">IA v3.8</span></div>
       <div class="header-actions">
         <button id="soundBtn" class="btn-icon" onclick="toggleSound()" title="Alertas sonoras">🔔</button>
       </div>
@@ -50,6 +50,7 @@
 
       <div class="window-bar">
         <span id="windowStatusText">Vela activa · Cierre en <strong id="countdownDisplay">--:--</strong></span>
+        <span id="regimeBadge" class="regime-pill normal">Régimen: Normal</span>
         <span id="consensusBanner" class="consensus-banner neutral">◆ SIN CONSENSO · 0/5</span>
       </div>
     </div>
@@ -119,10 +120,28 @@
       <div class="stat-box"><div class="stat-num down-text" id="autoLossCount">0</div><span class="meta-label">FALLADAS</span></div>
     </div>
 
+    <div class="section-card qlearning-card">
+      <div class="q-header-row">
+        <div class="section-title" style="margin:0;">◆ MEMORIA Q-LEARNING (ADAPTATIVA)</div>
+        <label class="q-toggle-wrap">
+          <span id="qLearningStatusLabel" class="muted-small">Activa</span>
+          <input type="checkbox" id="qLearningToggle" checked onchange="toggleQLearning()" />
+        </label>
+      </div>
+      <div id="qSummaryText" class="q-summary">Contexto: -- · Pesos acotados [0.5, 1.5] · Exploración 8%</div>
+      <div id="qWeightsGrid" class="q-weights-grid"></div>
+      <div class="q-actions">
+        <button class="btn-small" onclick="exportQMemory()">⬇ Exportar JSON</button>
+        <button class="btn-small" onclick="triggerImportQMemory()">⬆ Importar JSON</button>
+        <button class="btn-small danger" onclick="resetQMemory()">↺ Reset Q</button>
+        <input type="file" id="qImportInput" accept="application/json" class="hidden" onchange="importQMemory(event)" />
+      </div>
+    </div>
+
     <div class="section-card">
       <div class="section-title">◆ JUSTIFICACIÓN</div>
       <div id="justificationText" class="justification-body">
-        Filtro estricto v3.7: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
+        Filtro estricto v3.8: requiere consenso fuerte (≥ 4/7 estrategias) y confluencia de RSI/estructura.
       </div>
     </div>
 
@@ -186,7 +205,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>Signal IA v3.7 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
+    <span>Signal IA v3.8 (PWA)</span> · <span>Marco Carvacho</span> · <span>31 dic 2026</span>
   </footer>
 
   <script src="app.js"></script>
