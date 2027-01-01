@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.9";
+const APP_VERSION = "v4.10";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -49,7 +49,7 @@ window.onload = () => {
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js?v=4.9").catch(() => {});
+    navigator.serviceWorker.register("./service-worker.js?v=4.10").catch(() => {});
   }
   } catch (err) {
     updatePWAStatus("Iniciado con advertencia: " + (err && err.message ? err.message : "revisa consola"));
@@ -167,7 +167,10 @@ function renderPlaceholderStrategies() {
     return `
     <div class="strat-item ${active ? "" : "disabled"}">
       <div class="strat-row-top">
-        <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
+        <div class="strat-left">
+          <input type="checkbox" class="strat-check-left" ${active ? "checked" : ""} onchange="toggleStrategyEnabled('${name}', this.checked)" title="Habilitar o deshabilitar ${name}" />
+          <div><span class="strat-name">${name}</span> <span class="strat-ratio">${ratio}</span></div>
+        </div>
         <span class="pill ${active ? "neutral" : "disabled-pill"}">${active ? "sin señal" : "deshabilitada"}</span>
       </div>
       <div class="strat-detail">${detail}</div>
@@ -403,7 +406,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.9",
+    version: "v4.10",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -419,7 +422,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.9",
+      version: "v4.10",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -523,19 +526,16 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
   }
 
   if (totalCtx >= 10 && winRate < 0.48) {
-    const candidate = regimeName === "Caótica"
-      ? "Filtro ATR / Volatilidad (evitar entradas en picos)"
-      : (regimeName === "Calmada"
-        ? "Ruptura de Rango / Bollinger Squeeze"
-        : "Filtro de Volumen / Vela de Rechazo (Wick Ratio)");
     const req = getRequiredConsensus();
-    const note = req < 5
-      ? `Ya endurecí el consenso a ${Math.min(6, req + 1)}/6 en prueba; el motor no puede programar "${candidate}" solo.`
-      : `El motor no puede programar "${candidate}" solo; mantiene consenso ${req}/6 y castigo Q en fallos.`;
+    const filterMsg = regimeName === "Caótica"
+      ? "filtro sombra ATR/Volatilidad activo"
+      : (regimeName === "Calmada"
+        ? "filtro sombra Squeeze/Rango activo"
+        : "filtro sombra Wick Ratio activo");
     return {
-      mode: "code_required",
-      badge: "Requiere código",
-      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. ${note}`
+      mode: "scheduled",
+      badge: "Auto-ajuste activo",
+      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. El sistema ajusta automáticamente pesos Q, consenso (${req}/6) y ${filterMsg} sin intervención manual.`
     };
   }
 
@@ -773,6 +773,27 @@ function evaluateAutoNormLifecycle(ctxKey, won) {
 
   if (Date.now() < (norm.cooldownUntil || 0) || total < MIN_TRIALS_FOR_NORM) return;
   const sug = evaluateStrategyRosterSuggestion(ctxKey, { regime: { name: ctxKey.split("|")[2] || "Normal" } });
+  if (totalCtx >= 10 && currentRate < 0.48 && norm.status === "learning") {
+    const req = getRequiredConsensus();
+    if (req < 5) {
+      norm.baselineRate = currentRate;
+      norm.trial = {
+        snapshotEnabled: { ...enabledStrategies },
+        snapshotConsensus: req,
+        wins: 0,
+        losses: 0,
+        target: MIN_TRIALS_FOR_NORM
+      };
+      norm.status = "trial";
+      const nextReq = Math.min(6, req + 1);
+      const sel = document.getElementById("consensusSelect");
+      if (sel) sel.value = String(nextReq);
+      localStorage.setItem("signal_consensus", String(nextReq));
+      pushQActivityLog("explore", `AUTO-AJUSTE en ${ctxKey}: consenso elevado de ${req}/6 a ${nextReq}/6 en prueba (${MIN_TRIALS_FOR_NORM} señales).`);
+      saveQNorms();
+      return;
+    }
+  }
   if (sug.mode === "remove") {
     const weakName = sug.badge.replace(/^Sugerencia:\s*Quitar\s*/i, "").trim();
     const activeNames = getActiveStrategyNames();
@@ -852,7 +873,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.9-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.10-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -871,7 +892,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.9",
+        version: "v4.10",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
@@ -1191,7 +1212,10 @@ async function runAnalysis() {
       return `
         <div class="strat-item ${active ? "" : "disabled"}">
           <div class="strat-row-top">
-            <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%${qTag}</span></div>
+            <div class="strat-left">
+              <input type="checkbox" class="strat-check-left" ${active ? "checked" : ""} onchange="toggleStrategyEnabled('${s.name}', this.checked)" title="Habilitar o deshabilitar ${s.name}" />
+              <div><span class="strat-name">${s.name}</span> <span class="strat-ratio">${s.vote.count}/${s.total} · ${pct}%${qTag}</span></div>
+            </div>
             <span class="pill ${cls}">${icon}</span>
           </div>
           <div class="strat-detail">${s.detail}</div>

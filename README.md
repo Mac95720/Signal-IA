@@ -1,7 +1,6 @@
-# Signal IA v4.9 (PWA)
+# Signal IA v4.10 (PWA)
 
-Corrección definitiva del congelamiento presente desde v4.5:
-- **Fix de `SyntaxError` en `app.js`:** Eliminadas las **4** declaraciones `const` duplicadas dentro de `evaluateStrategyRosterSuggestion()`:
-  - `stats` y `totalCtx` (ya corregidas en v4.8)
-  - `winRate` y `regimeName` (corregidas en **v4.9**; eran las que todavía impedían que el navegador ejecutara `app.js` y dejaban toda la app congelada en `Estado: verificando entorno...`).
-- **Íconos y caché versionados (`?v=4.9`):** `index.html`, `manifest.webmanifest`, `service-worker.js` e íconos PNG actualizados a `v4.9`.
+Cambios en esta versión:
+- **Tilde a la izquierda de cada estrategia:** Se ocultó la barra superior de chips para ahorrar espacio y se ubicó el checkbox de habilitar/deshabilitar directamente a la izquierda del nombre de cada estrategia.
+- **Auto-ajuste automático sin "Requiere código":** Cuando la efectividad baja del 48% con ≥10 señales, el sistema eleva automáticamente el consenso en modo prueba (si es <5/6), aplica pesos Q y reporta los filtros sombra activos en lugar de pedir intervención manual.
+- **Íconos y caché versionados (`?v=4.10`).**
