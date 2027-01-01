@@ -1,7 +1,7 @@
 {
-  "name": "Signal IA v4.5",
-  "short_name": "Signal IA v4.5",
-  "description": "Auto-ajuste real de consenso (4/6 → 5/6), filtros en sombra (Wick Ratio, ATR, Squeeze), prueba de 12 velas, rollback y normas persistentes.",
+  "name": "Signal IA v4.7",
+  "short_name": "Signal IA v4.7",
+  "description": "Auto-ajuste real de consenso, filtros en sombra, prueba de 12 velas, rollback y verificación de versión con timeout seguro.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

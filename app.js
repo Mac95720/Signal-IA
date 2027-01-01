@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.5";
+const APP_VERSION = "v4.7";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -337,7 +337,7 @@ let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
 let lastContextKey = null;
 
-const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v45";
+const ENABLED_STRATEGIES_KEY = "signal_enabled_strategies_v47";
 function loadEnabledStrategies() {
   try {
     const raw = localStorage.getItem(ENABLED_STRATEGIES_KEY);
@@ -400,7 +400,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.5",
+    version: "v4.7",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -416,7 +416,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.5",
+      version: "v4.7",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -688,8 +688,8 @@ function updateQLearningUI(ctxKey, exploredNames = []) {
 }
 
 
-const Q_NORM_STORAGE_KEY = "signal_q_norms_v45";
-const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v45";
+const Q_NORM_STORAGE_KEY = "signal_q_norms_v47";
+const Q_AUTO_ADJUST_KEY = "signal_q_auto_adjust_v47";
 const MIN_TRIALS_FOR_NORM = 12;
 let qAutoAdjustEnabled = localStorage.getItem(Q_AUTO_ADJUST_KEY) !== "false";
 let qNorms = loadQNorms();
@@ -853,7 +853,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.5-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.7-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -872,7 +872,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.5",
+        version: "v4.7",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
@@ -1358,38 +1358,72 @@ async function uninstallPWA() {
     updatePWAStatus("Quita la app desde Ajustes de Android.");
   }
 }
+function withTimeout(promise, ms = 4500) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+  ]);
+}
+
 async function checkAppVersion() {
   const el = document.getElementById("pwaStatusText");
   const btn = document.getElementById("checkVersionBtn");
+  if (!el) return;
+  if (btn) btn.disabled = true;
   el.textContent = "Verificando y buscando actualización...";
-  try {
-    const res = await fetch(`./manifest.webmanifest?t=${Date.now()}`, { cache: "no-store" });
-    const manifest = await res.json();
-    const serverName = manifest.name || APP_VERSION;
-    let reg = null;
-    if ("serviceWorker" in navigator) {
-      reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-        if (reg.waiting) {
-          reg.waiting.postMessage({ type: "SKIP_WAITING" });
-          el.textContent = `Actualizando a ${serverName}...`;
-          navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), { once: true });
-          setTimeout(() => window.location.reload(), 1200);
-          return;
-        }
-      }
+
+  const watchdog = setTimeout(() => {
+    if (el.textContent.startsWith("Verificando")) {
+      el.textContent = `Local: Signal IA ${APP_VERSION} · Tiempo de espera agotado (reintenta).`;
     }
+    if (btn) btn.disabled = false;
+  }, 6000);
+
+  try {
+    const res = await withTimeout(fetch(`./manifest.webmanifest?t=${Date.now()}`, { cache: "no-store" }), 4500);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const manifest = await withTimeout(res.json(), 2500);
+    const serverName = (manifest && (manifest.name || manifest.short_name)) || APP_VERSION;
+
+    if ("serviceWorker" in navigator) {
+      try {
+        const reg = await withTimeout(navigator.serviceWorker.getRegistration(), 2500);
+        if (reg) {
+          await withTimeout(reg.update(), 3000).catch(() => {});
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: "SKIP_WAITING" });
+            el.textContent = `Actualizando a ${serverName}...`;
+            let reloaded = false;
+            const onCtrl = () => {
+              if (reloaded) return;
+              reloaded = true;
+              clearTimeout(watchdog);
+              window.location.reload();
+            };
+            navigator.serviceWorker.addEventListener("controllerchange", onCtrl, { once: true });
+            setTimeout(onCtrl, 1400);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+
     if (!serverName.includes(APP_VERSION) && "caches" in window) {
       const keys = await caches.keys();
-      for (const k of keys) await caches.delete(k);
+      await Promise.all(keys.map(k => caches.delete(k)));
       el.textContent = `Nueva versión detectada (${serverName}). Recargando...`;
+      clearTimeout(watchdog);
       setTimeout(() => window.location.reload(), 700);
       return;
     }
+
     el.textContent = `Al día · Local: Signal IA ${APP_VERSION} · Servidor: ${serverName}`;
     if (btn) btn.classList.remove("update-ready");
   } catch (e) {
-    el.textContent = `Local: Signal IA ${APP_VERSION} · Sin conexión.`;
+    const reason = e && e.message === "timeout" ? "sin respuesta del servidor" : "sin conexión o caché local";
+    el.textContent = `Local: Signal IA ${APP_VERSION} · ${reason}.`;
+  } finally {
+    clearTimeout(watchdog);
+    if (btn) btn.disabled = false;
   }
 }
