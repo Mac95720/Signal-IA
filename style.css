@@ -1016,7 +1016,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   border-color: rgba(245, 158, 11, 0.65);
 }
 
-/* v4.12: Checkbox a la izquierda de cada estrategia para ahorrar espacio */
+/* v4.13: Checkbox a la izquierda de cada estrategia para ahorrar espacio */
 .strat-left {
   display: flex;
   align-items: center;
@@ -1032,7 +1032,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   flex-shrink: 0;
 }
 
-/* v4.12: Estética publicitaria / diagramática con formas geométricas y lectura rápida */
+/* v4.13: Estética publicitaria / diagramática con formas geométricas y lectura rápida */
 .app-header {
   position: relative;
   overflow: hidden;

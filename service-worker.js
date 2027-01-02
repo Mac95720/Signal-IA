@@ -1,12 +1,12 @@
-const CACHE_NAME = "signal-ia-v4.12-shell";
+const CACHE_NAME = "signal-ia-v4.13-shell";
 const ASSETS = [
   "./",
-  "./index.html?v=4.12",
-  "./style.css?v=4.12",
-  "./app.js?v=4.12",
-  "./manifest.webmanifest?v=4.12",
-  "./icon-192.png?v=4.12",
-  "./icon-512.png?v=4.12"
+  "./index.html?v=4.13",
+  "./style.css?v=4.13",
+  "./app.js?v=4.13",
+  "./manifest.webmanifest?v=4.13",
+  "./icon-192.png?v=4.13",
+  "./icon-512.png?v=4.13"
 ];
 
 self.addEventListener("install", (event) => {

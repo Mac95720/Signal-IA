@@ -1,4 +1,4 @@
-const APP_VERSION = "v4.12";
+const APP_VERSION = "v4.13";
 let deferredInstallPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; updatePWAStatus("Lista para instalar en PC / Móvil."); });
 const CATALOG = [
@@ -35,7 +35,7 @@ window.onload = () => {
     setApiStatus("warn", "API guardada");
   }
   const savedConsensus = localStorage.getItem("signal_consensus");
-  if (savedConsensus && ["3", "4", "5", "6"].includes(savedConsensus)) {
+  if (savedConsensus && ["3", "4", "5", "6", "7"].includes(savedConsensus)) {
     document.getElementById("consensusSelect").value = savedConsensus;
   }
   updateMarketBadge();
@@ -49,7 +49,7 @@ window.onload = () => {
   setTimeout(() => { isInitialBoot = false; }, 300);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js?v=4.12").catch(() => {});
+    navigator.serviceWorker.register("./service-worker.js?v=4.13").catch(() => {});
   }
   } catch (err) {
     updatePWAStatus("Iniciado con advertencia: " + (err && err.message ? err.message : "revisa consola"));
@@ -142,25 +142,26 @@ function updateMarketBadge() {
 function getRequiredConsensus() {
   const el = document.getElementById("consensusSelect");
   const val = parseInt(el ? el.value : "4", 10);
-  return [3, 4, 5, 6].includes(val) ? val : 4;
+  return [3, 4, 5, 6, 7].includes(val) ? val : 4;
 }
 
 function onConsensusChange() {
   const req = getRequiredConsensus();
   localStorage.setItem("signal_consensus", String(req));
-  document.getElementById("resConsensus").textContent = `0/5`;
+  document.getElementById("resConsensus").textContent = `0/7`;
   document.getElementById("consensusBanner").className = "consensus-banner neutral";
-  document.getElementById("consensusBanner").textContent = `◆ META ${req}/5`;
+  document.getElementById("consensusBanner").textContent = `◆ META ${req}/7`;
 }
 
 function renderPlaceholderStrategies() {
   const defs = [
-    ["Tendencia", "0/6", "EMA 5/9/21 · SMA 20 · Pendiente EMA 9 · Cruce"],
-    ["Reversión", "0/6", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
-    ["Canales", "0/5", "Rango 15 · Posición % · Extremos · Rebote"],
+    ["Tendencia", "0/7", "EMA 5/9/21 · SMA 20 · Pendiente EMA 9 · Cruce"],
+    ["Reversión", "0/7", "RSI 7 (30/70) · RSI 14 · Estocástico · Bandas"],
+    ["Canales", "0/7", "Rango 15 · Posición % · Extremos · Rebote"],
     ["Momentum", "0/7", "Velas 1/2/3/5 · Aceleración · Cuerpo · Cierre"],
-    ["Estructura", "0/5", "Apertura previa · Max/Min · Ruptura · Sesgo"],
-    ["Confluencia MT", "0/4", "EMA 50 · RSI 14 · Sesgo multi-período"]
+    ["Estructura", "0/7", "Apertura previa · Max/Min · Ruptura · Sesgo"],
+    ["Confluencia MT", "0/4", "EMA 50 · RSI 14 · Sesgo multi-período"],
+    ["Velas Japonesas", "0/6", "Martillo · Envolvente · Doji · Harami · Estrella · 3 Soldados/Cuervos"]
   ];
   document.getElementById("strategiesList").innerHTML = defs.map(([name, ratio, detail]) => {
     const active = isStrategyEnabled(name);
@@ -338,7 +339,7 @@ const Q_GAMMA = 0.55;
 const Q_EPSILON = 0.08;
 const Q_WEIGHT_MIN = 0.5;
 const Q_WEIGHT_MAX = 1.5;
-const STRATEGY_NAMES = ["Tendencia", "Reversión", "Canales", "Momentum", "Estructura", "Confluencia MT"];
+const STRATEGY_NAMES = ["Tendencia", "Reversión", "Canales", "Momentum", "Estructura", "Confluencia MT", "Velas Japonesas"];
 
 let qLearningEnabled = localStorage.getItem(Q_LEARNING_ENABLED_KEY) !== "false";
 let qMemory = loadQMemory();
@@ -406,7 +407,7 @@ function toggleStrategyEnabled(name, isChecked) {
 
 function createDefaultQMemory() {
   return {
-    version: "v4.12",
+    version: "v4.13",
     updatedAt: new Date().toISOString(),
     tables: {},      // contextKey -> { stratName: qValue }
     counts: {},      // contextKey -> { stratName: sampleCount }
@@ -422,7 +423,7 @@ function loadQMemory() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return createDefaultQMemory();
     return {
-      version: "v4.12",
+      version: "v4.13",
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       tables: parsed.tables || {},
       counts: parsed.counts || {},
@@ -513,7 +514,7 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
     return {
       mode: "scheduled",
       badge: `En prueba ${done}/${norm.trial.target}`,
-      text: `Auto-ajuste en validación en ${activeKey}: consenso ${getRequiredConsensus()}/6 y pesos Q activos. Se consolidará como norma o hará rollback al cerrar ${norm.trial.target} señales.`
+      text: `Auto-ajuste en validación en ${activeKey}: consenso ${getRequiredConsensus()}/7 y pesos Q activos. Se consolidará como norma o hará rollback al cerrar ${norm.trial.target} señales.`
     };
   }
 
@@ -521,7 +522,7 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
     return {
       mode: "applied",
       badge: "Auto-ajuste aplicado",
-      text: `Norma aplicada en ${activeKey}: consenso endurecido a ${norm.normConsensus || getRequiredConsensus()}/6 (base ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales).`
+      text: `Norma aplicada en ${activeKey}: consenso endurecido a ${norm.normConsensus || getRequiredConsensus()}/7 (base ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales).`
     };
   }
 
@@ -539,7 +540,7 @@ function evaluateStrategyRosterSuggestion(activeKey, engineMeta = null) {
     return {
       mode: "applied",
       badge: activeNames.length ? "Filtros activos" : "Auto-ajuste activo",
-      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. Consenso ${req}/6 y ${filterMsg} operando de forma automática (sin requerir código).`
+      text: `Efectividad en ${activeKey}: ${(winRate * 100).toFixed(0)}% en ${totalCtx} señales. Consenso ${req}/7 y ${filterMsg} operando de forma automática (sin requerir código).`
     };
   }
 
@@ -741,7 +742,7 @@ function applySavedNormIfAny(ctxKey) {
   if (norm.status === "locked" && norm.normEnabled) {
     enabledStrategies = { ...enabledStrategies, ...norm.normEnabled };
     localStorage.setItem(ENABLED_STRATEGIES_KEY, JSON.stringify(enabledStrategies));
-    if (norm.normConsensus && ["3", "4", "5", "6"].includes(String(norm.normConsensus))) {
+    if (norm.normConsensus && ["3", "4", "5", "6", "7"].includes(String(norm.normConsensus))) {
       const sel = document.getElementById("consensusSelect");
       if (sel) sel.value = String(norm.normConsensus);
       localStorage.setItem("signal_consensus", String(norm.normConsensus));
@@ -829,7 +830,7 @@ function evaluateAutoNormLifecycle(ctxKey, won) {
       if (sel) sel.value = String(nextReq);
       localStorage.setItem("signal_consensus", String(nextReq));
       const fTxt = activatedFilter ? ` + filtro ${activatedFilter} ACTIVADO` : "";
-      pushQActivityLog("explore", `AUTO-AJUSTE en ${ctxKey}: consenso ${req}→${nextReq}/6${fTxt} en prueba (${MIN_TRIALS_FOR_NORM} señales).`);
+      pushQActivityLog("explore", `AUTO-AJUSTE en ${ctxKey}: consenso ${req}→${nextReq}/7${fTxt} en prueba (${MIN_TRIALS_FOR_NORM} señales).`);
       saveQNorms();
       return;
     }
@@ -913,7 +914,7 @@ function exportQMemory() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `signal-ia-v4.12-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `signal-ia-v4.13-qmemory-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -932,7 +933,7 @@ function importQMemory(event) {
       const mem = parsed.qMemory || parsed;
       if (!mem || typeof mem.tables !== "object") throw new Error("Formato inválido");
       qMemory = {
-        version: "v4.12",
+        version: "v4.13",
         updatedAt: new Date().toISOString(),
         tables: mem.tables || {},
         counts: mem.counts || {},
@@ -1074,13 +1075,63 @@ function evaluateEngine(candles, meta = {}) {
   const mtUp = mtChecks.filter(Boolean).length;
   const mtVote = voteFromScore(mtUp, mtChecks.length - mtUp, 4);
 
+  // 7. Velas Japonesas (6 patrones clásicos)
+  const c0O = opens[opens.length - 1], c0C = closes[closes.length - 1], c0H = highs[highs.length - 1], c0L = lows[lows.length - 1];
+  const c1O = opens[opens.length - 2], c1C = closes[closes.length - 2], c1H = highs[highs.length - 2], c1L = lows[lows.length - 2];
+  const c2O = opens[opens.length - 3], c2C = closes[closes.length - 3];
+  const b0 = Math.abs(c0C - c0O), b1 = Math.abs(c1C - c1O), b2 = Math.abs(c2C - c2O);
+  const r0 = Math.max(1e-9, c0H - c0L);
+  const uW0 = Math.max(0, c0H - Math.max(c0C, c0O));
+  const lW0 = Math.max(0, Math.min(c0C, c0O) - c0L);
+  const bull0 = c0C > c0O, bear0 = c0C < c0O;
+  const bull1 = c1C > c1O, bear1 = c1C < c1O;
+  const bull2 = c2C > c2O, bear2 = c2C < c2O;
+
+  const isHammer = lW0 >= Math.max(b0 * 1.8, r0 * 0.45) && uW0 <= r0 * 0.25;
+  const isShootingStar = uW0 >= Math.max(b0 * 1.8, r0 * 0.45) && lW0 <= r0 * 0.25;
+  const isBullEngulf = bull0 && bear1 && c0C >= c1O && c0O <= c1C && b0 > b1;
+  const isBearEngulf = bear0 && bull1 && c0O >= c1C && c0C <= c1O && b0 > b1;
+  const isDoji = b0 <= r0 * 0.12;
+  const isBullHarami = bull0 && bear1 && c0C <= c1O && c0O >= c1C && b0 < b1;
+  const isBearHarami = bear0 && bull1 && c0O <= c1C && c0C >= c1O && b0 < b1;
+  const isMorningStar = bear2 && b1 <= b2 * 0.5 && bull0 && c0C >= (c2O + c2C) / 2;
+  const isEveningStar = bull2 && b1 <= b2 * 0.5 && bear0 && c0C <= (c2O + c2C) / 2;
+  const is3Soldiers = bull2 && bull1 && bull0 && c0C > c1C && c1C > c2C;
+  const is3Crows = bear2 && bear1 && bear0 && c0C < c1C && c1C < c2C;
+
+  const jpVotes = [
+    isHammer ? 1 : (isShootingStar ? -1 : 0),
+    isBullEngulf ? 1 : (isBearEngulf ? -1 : 0),
+    isDoji ? (c0C < c1C ? 1 : (c0C > c1C ? -1 : 0)) : 0,
+    isBullHarami ? 1 : (isBearHarami ? -1 : 0),
+    isMorningStar ? 1 : (isEveningStar ? -1 : 0),
+    is3Soldiers ? 1 : (is3Crows ? -1 : 0)
+  ];
+  const jpUp = jpVotes.filter(v => v > 0).length;
+  const jpDown = jpVotes.filter(v => v < 0).length;
+  const jpVote = (jpUp > jpDown && jpUp >= 1) ? { dir: "Alza", count: jpUp } : ((jpDown > jpUp && jpDown >= 1) ? { dir: "Caída", count: jpDown } : { dir: "sin señal", count: Math.max(jpUp, jpDown) });
+  const jpTags = [];
+  if (isHammer) jpTags.push("Martillo");
+  if (isShootingStar) jpTags.push("Estrella Fugaz");
+  if (isBullEngulf) jpTags.push("Envolvente ↑");
+  if (isBearEngulf) jpTags.push("Envolvente ↓");
+  if (isDoji) jpTags.push("Doji");
+  if (isBullHarami) jpTags.push("Harami ↑");
+  if (isBearHarami) jpTags.push("Harami ↓");
+  if (isMorningStar) jpTags.push("Estrella Mañana");
+  if (isEveningStar) jpTags.push("Estrella Tarde");
+  if (is3Soldiers) jpTags.push("3 Soldados");
+  if (is3Crows) jpTags.push("3 Cuervos");
+  const jpDetail = jpTags.length ? `Patrón: ${jpTags.join(" · ")}` : "Sin patrón clásico en las últimas 3 velas";
+
   const strategies = [
     { name: "Tendencia", total: 6, vote: tVote, detail: `EMA9 ${ema9 > ema21 ? ">" : "<"} EMA21 · SMA20` },
     { name: "Reversión", total: 6, vote: rVote, detail: `RSI7 ${rsi7.toFixed(0)} (30/70) · RSI14 ${rsi14.toFixed(0)} · Stoch ${stoch.toFixed(0)}` },
     { name: "Canales", total: 5, vote: cVote, detail: `Rango 15 velas · Posición ${(pos * 100).toFixed(0)}%` },
     { name: "Momentum", total: 7, vote: mVote, detail: `Impulso 3-5 velas · Cuerpo ${lastC >= lastO ? "alcista" : "bajista"}` },
     { name: "Estructura", total: 5, vote: eVote, detail: `Cierre vs apertura previa · Max/Min` },
-    { name: "Confluencia MT", total: 4, vote: mtVote, detail: `EMA50 ${lastC >= ema50 ? "↑" : "↓"} · RSI14 ${rsi14.toFixed(0)}` }
+    { name: "Confluencia MT", total: 4, vote: mtVote, detail: `EMA50 ${lastC >= ema50 ? "↑" : "↓"} · RSI14 ${rsi14.toFixed(0)}` },
+    { name: "Velas Japonesas", total: 6, vote: jpVote, detail: jpDetail }
   ];
 
   const regime = meta.regime || { name: "Normal", label: "Normal", ratio: 1.0 };
